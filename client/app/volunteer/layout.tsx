@@ -1,26 +1,30 @@
-import Link from "next/link";
-
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import ClickSpark from "@/components/ClickSpark";
 import { VolunteerSidebar } from "@/app/volunteer/components/volunteer-sidebar";
-import { MobileNavTrigger } from "@/app/volunteer/components/mobile-nav-trigger";
 
+// Same shell as the hacker portal (app/hacker/layout.tsx) so both portals
+// read as one product.
 export default function VolunteerLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
   return (
-    <SidebarProvider className="h-svh">
-      <VolunteerSidebar />
-      <SidebarInset className="h-svh overflow-hidden">
-        <header className="flex shrink-0 items-center gap-2 border-b p-3 md:hidden">
-          <MobileNavTrigger />
-          <Link href="/" className="text-lg font-semibold text-blue-700">
-            Hack Canada
-          </Link>
-        </header>
-        <div className="flex min-h-0 flex-1 flex-col">{children}</div>
-      </SidebarInset>
-    </SidebarProvider>
+    <div className="h-dvh w-screen overflow-hidden bg-[var(--bg-light)]">
+      <ClickSpark
+        sparkColor="#4da3ff"
+        sparkSize={9}
+        sparkRadius={22}
+        sparkCount={8}
+        duration={420}
+        extraScale={1.1}
+      >
+        <div className="flex h-dvh w-screen flex-col overflow-hidden lg:flex-row">
+          <VolunteerSidebar />
+          <div className="min-h-0 min-w-0 flex-1 overflow-hidden">
+            {children}
+          </div>
+        </div>
+      </ClickSpark>
+    </div>
   );
 }

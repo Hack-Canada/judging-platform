@@ -1,5 +1,6 @@
 import type { Shift } from "@/app/volunteer/data/shifts";
 import { ShiftCard } from "@/app/volunteer/components/shift-card";
+import { SectionLabel } from "@/app/volunteer/components/section-label";
 
 export function CurrentShiftCard({
   shift,
@@ -9,17 +10,18 @@ export function CurrentShiftCard({
   onSelect: (shift: Shift) => void;
 }) {
   return (
-    <div className="flex flex-col gap-2">
-      <h2 className="text-sm font-medium text-blue-700">
-        Current Shift
-      </h2>
+    <section
+      className="hacker-card-enter flex flex-col gap-3"
+      style={{ animationDelay: "100ms" }}
+    >
+      <SectionLabel>Right now</SectionLabel>
       {shift ? (
         <ShiftCard shift={shift} current onClick={onSelect} />
       ) : (
-        <p className="text-sm text-muted-foreground">
-          You have no active shift right now.
+        <p className="rounded-[1.25rem] border border-dashed border-[var(--bg-gray-dark)] bg-[var(--bg-white)] p-5 [font-family:var(--font-figtree)] text-sm text-[var(--text-secondary)]">
+          You&apos;re not on shift right now.
         </p>
       )}
-    </div>
+    </section>
   );
 }
