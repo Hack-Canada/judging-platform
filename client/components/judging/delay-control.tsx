@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Clock, Minus, Plus, RotateCcw } from "lucide-react";
-import { Card } from "@/components/design-system";
+
 import { formatOffsetLabel } from "@/lib/judging/schedule-offset";
 import { cn } from "@/lib/utils";
 
@@ -10,8 +10,7 @@ type DelayControlProps = {
   offsetMinutes: number;
   /** Called with the server-confirmed offset after a successful update. */
   onApplied: (minutes: number) => void;
-  /** Compact, no Card wrapper - for the mobile schedule drawer. */
-  embedded?: boolean;
+  className?: string;
 };
 
 type Patch = { addMinutes: number } | { scheduleOffsetMinutes: number };
@@ -32,26 +31,22 @@ async function patchOffset(body: Patch): Promise<number | null> {
   }
 }
 
+const stepBtn =
+  "flex size-8 items-center justify-center rounded-full border border-[var(--bg-gray-dark)] bg-[var(--bg-white)] text-[var(--brand-secondary)] transition-colors hover:bg-[var(--bg-primary-light)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--brand-primary)] disabled:cursor-not-allowed disabled:opacity-40";
+
 /**
  * Lets any judge shift the shared schedule when pitches run behind.
- * Writes the global offset; every judge's portal picks it up within ~10s.
+ * Writes the global offset; every judge's desk picks it up within ~10s.
  */
-export function DelayControl({
-  offsetMinutes,
-  onApplied,
-  embedded = false,
-}: DelayControlProps) {
+export function DelayControl({ offsetMinutes, onApplied, className }: DelayControlProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
-  const [pulse, setPulse] = useState<"up" | "down" | "clear" | null>(null);
 
-  async function apply(body: Patch, kind: "up" | "down" | "clear") {
+  async function apply(body: Patch) {
     setBusy(true);
     setError(false);
-    setPulse(kind);
     const next = await patchOffset(body);
     setBusy(false);
-    window.setTimeout(() => setPulse(null), 320);
     if (next === null) {
       setError(true);
       return;
@@ -59,105 +54,70 @@ export function DelayControl({
     onApplied(next);
   }
 
-  const statusLabel = formatOffsetLabel(offsetMinutes) ?? "On time";
   const behind = offsetMinutes > 0;
 
-  const inner = (
-    <>
+  return (
+    <div
+      className={cn(
+        "rounded-2xl border border-[color:var(--bg-gray-dark)]/65 bg-[var(--bg-white)] p-3",
+        className,
+      )}
+    >
       <div className="flex items-center gap-2">
-        <span className="j-delay-icon" aria-hidden>
-          <Clock className="size-3.5" />
-        </span>
-        <span className="font-[family-name:var(--hc-font-display)] text-sm font-semibold text-[var(--hc-ink)]">
-          Schedule pace
-        </span>
+        <Clock className="size-4 text-[var(--text-primary)]" aria-hidden />
+        <span className="text-sm font-semibold text-[var(--brand-secondary)]">Schedule pace</span>
         <span
           className={cn(
-            "j-delay-status ml-auto",
-            behind && "j-delay-status--behind",
-            pulse === "up" && "j-delay-status--pulse-up",
-            pulse === "down" && "j-delay-status--pulse-down",
-            pulse === "clear" && "j-delay-status--pulse-clear",
+            "ml-auto rounded-full px-2 py-0.5 text-xs font-semibold",
+            behind ? "bg-amber-500/15 text-amber-700" : "bg-emerald-500/10 text-emerald-700",
           )}
         >
-          {statusLabel}
+          {formatOffsetLabel(offsetMinutes) ?? "On time"}
         </span>
       </div>
-
-      {!embedded && (
-        <p className="mt-1.5 text-sm leading-relaxed text-[var(--hc-muted)]">
-          Running late? Nudge every judge desk. Updates in about 10 seconds.
-        </p>
-      )}
-
-      <div
-        className={cn("j-delay-controls mt-3", embedded && "j-delay-controls--embedded")}
-        role="group"
-        aria-label="Adjust event delay"
-      >
-        <div className="j-delay-stepper">
-          <button
-            type="button"
-            className="j-delay-step"
-            title="Catch up 5 minutes"
-            aria-label="Catch up 5 minutes"
-            disabled={busy || offsetMinutes <= 0}
-            onClick={() => apply({ addMinutes: -5 }, "down")}
-          >
-            <Minus className="size-4" aria-hidden />
-          </button>
-          <div className="j-delay-stepper-value" aria-live="polite">
-            <span className="j-delay-stepper-num tabular-nums">
-              {offsetMinutes}
-            </span>
-            <span className="j-delay-stepper-unit">min</span>
-          </div>
-          <button
-            type="button"
-            className="j-delay-step"
-            title="Add 5 minutes of delay"
-            aria-label="Add 5 minutes of delay"
-            disabled={busy}
-            onClick={() => apply({ addMinutes: 5 }, "up")}
-          >
-            <Plus className="size-4" aria-hidden />
-          </button>
-        </div>
-
+      <div className="mt-2.5 flex items-center gap-2" role="group" aria-label="Adjust event delay">
         <button
           type="button"
-          className="j-delay-quick"
-          title="Add 10 minutes of delay"
-          disabled={busy}
-          onClick={() => apply({ addMinutes: 10 }, "up")}
+          className={stepBtn}
+          aria-label="Catch up 5 minutes"
+          title="Catch up 5 minutes"
+          disabled={busy || offsetMinutes <= 0}
+          onClick={() => apply({ addMinutes: -5 })}
         >
-          +10
+          <Minus className="size-4" aria-hidden />
         </button>
-
+        <span className="min-w-14 text-center text-sm tabular-nums text-[var(--text-body)]" aria-live="polite">
+          {offsetMinutes} min
+        </span>
         <button
           type="button"
-          className="j-delay-reset"
-          title="Clear delay — back on time"
-          aria-label="Clear delay"
+          className={stepBtn}
+          aria-label="Add 5 minutes of delay"
+          title="Add 5 minutes of delay"
+          disabled={busy}
+          onClick={() => apply({ addMinutes: 5 })}
+        >
+          <Plus className="size-4" aria-hidden />
+        </button>
+        <button
+          type="button"
+          className="ml-auto inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-light)] hover:text-[var(--brand-secondary)] disabled:cursor-not-allowed disabled:opacity-40"
+          title="Clear delay: back on time"
           disabled={busy || offsetMinutes === 0}
-          onClick={() => apply({ scheduleOffsetMinutes: 0 }, "clear")}
+          onClick={() => apply({ scheduleOffsetMinutes: 0 })}
         >
           <RotateCcw className="size-3.5" aria-hidden />
-          <span className="j-delay-reset-text">On time</span>
+          On time
         </button>
       </div>
-
-      {error && (
-        <p className="mt-2 text-xs font-medium text-[var(--hc-live)]" role="alert">
-          Could not update the delay — check your connection and try again.
+      <p className="mt-2 text-xs leading-snug text-[var(--text-secondary)]">
+        Shifts every judge desk. Updates in about 10 seconds.
+      </p>
+      {error ? (
+        <p className="mt-1.5 text-xs font-medium text-[var(--text-danger)]" role="alert">
+          Couldn&apos;t update the delay. Check your connection and try again.
         </p>
-      )}
-    </>
+      ) : null}
+    </div>
   );
-
-  if (embedded) {
-    return <div className="j-delay-embedded">{inner}</div>;
-  }
-
-  return <Card className="j-delay-card p-5">{inner}</Card>;
 }

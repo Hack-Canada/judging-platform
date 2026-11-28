@@ -20,10 +20,12 @@ Example: `/judging?code=J42&stream=google-build-with-ai-track&projects=abc,def`
 
 ## Flow
 
-1. Open link → project hero + session rail
-2. **Mark reviewed** or **Skip** (optional reason)
-3. Auto-advances to next unreviewed project
+1. Open link → current project + project list (search, To judge / Done / All)
+2. **Mark reviewed** (`J`) or **Skip** (`S`, optional reason); **Pick winner** (`W`); `←` `→` browse
+3. Auto-advances to next unreviewed project, with an Undo toast
 4. Notes debounce-sync to `judgments.notes`
+
+On phones the project list opens from the counter button in the header.
 
 No login, no organizer UI, no multi-round voting.
 
@@ -56,10 +58,16 @@ Schedule offset also lives in `judging_event_config` key `schedule`. Organizers 
 ```
 app/judging/
   page.tsx              Server load + search params
-  judging-portal.tsx    Main client orchestrator
-  judging.css           Scoped --j-* tokens
+  judging-portal.tsx    Main client orchestrator (state, sync, keyboard)
 
-components/judging/     UI (header, footer, rail, spotlight, notes, …)
+components/judging/
+  desk-header.tsx       Stream, progress, delay + sync status
+  project-queue.tsx     Searchable/filterable project list (sidebar + mobile sheet)
+  project-panel.tsx     Current project: status, time, location, tracks, description
+  judge-notes-panel.tsx Private notes + optional rating
+  decision-bar.tsx      Reviewed / Skip (with reason) / Winner / Undo
+  desk-notice.tsx       Live-elsewhere, break, stream-complete notices
+  delay-control.tsx     Shared "schedule pace" offset
 
 lib/judging/
   get-data.ts           Projects, streams, slots from DB
