@@ -1,26 +1,30 @@
-import Link from "next/link";
-
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import ClickSpark from "@/components/ClickSpark";
 import { SponsorSidebar } from "@/app/sponsor/components/sponsor-sidebar";
-import { MobileNavTrigger } from "@/app/sponsor/components/mobile-nav-trigger";
 
+// Same shell as the hacker and volunteer portals so every portal reads as
+// one product.
 export default function SponsorLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
   return (
-    <SidebarProvider className="h-svh">
-      <SponsorSidebar />
-      <SidebarInset className="h-svh overflow-hidden">
-        <header className="flex shrink-0 items-center gap-2 border-b p-3 md:hidden">
-          <MobileNavTrigger />
-          <Link href="/" className="text-lg font-semibold text-blue-700">
-            Hack Canada
-          </Link>
-        </header>
-        <div className="flex min-h-0 flex-1 flex-col">{children}</div>
-      </SidebarInset>
-    </SidebarProvider>
+    <div className="h-dvh w-screen overflow-hidden bg-[var(--bg-light)]">
+      <ClickSpark
+        sparkColor="#4da3ff"
+        sparkSize={9}
+        sparkRadius={22}
+        sparkCount={8}
+        duration={420}
+        extraScale={1.1}
+      >
+        <div className="flex h-dvh w-screen flex-col overflow-hidden lg:flex-row">
+          <SponsorSidebar />
+          <div className="min-h-0 min-w-0 flex-1 overflow-hidden">
+            {children}
+          </div>
+        </div>
+      </ClickSpark>
+    </div>
   );
 }

@@ -169,7 +169,7 @@ export default function Home() {
                     src={beaverPortrait}
                     alt="HackCanada beaver mascot"
                     priority
-                    className="beaver-float relative z-10 h-auto max-h-[300px] w-auto max-w-[86%] object-contain drop-shadow-[0_22px_24px_rgba(15,42,67,0.16)] lg:max-h-[340px]"
+                    className="relative z-10 h-auto max-h-[300px] w-auto max-w-[86%] object-contain drop-shadow-[0_22px_24px_rgba(15,42,67,0.16)] lg:max-h-[340px]"
                     sizes="(max-width: 1024px) 55vw, 360px"
                   />
                 </div>

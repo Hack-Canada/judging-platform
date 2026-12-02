@@ -2,39 +2,48 @@
 
 import { useState } from "react";
 
-import { DashboardHeader } from "@/app/sponsor/components/dashboard-header";
 import { EventListItem } from "@/components/schedule/event-list-item";
 import { ViewToggle, type ScheduleView } from "@/components/schedule/view-toggle";
 import { EventCalendar } from "@/components/schedule/event-calendar";
+import { PortalPage, PortalPageHeader } from "@/components/portal/portal-page-header";
+import { SectionLabel } from "@/components/portal/section-label";
 import type { ScheduleEvent } from "@/db/queries";
 
 export function SponsorDashboard({ events }: { events: ScheduleEvent[] }) {
   const [view, setView] = useState<ScheduleView>("list");
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <DashboardHeader />
-      <div className="min-h-0 flex-1 overflow-y-auto bg-muted p-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-blue-700">Your Events</h2>
-          <ViewToggle view={view} onChange={setView} />
+    <PortalPage>
+      <PortalPageHeader
+        eyebrow="Sponsor"
+        title="Dashboard"
+        description="The sessions and booth slots you're running this weekend."
+        actions={<ViewToggle view={view} onChange={setView} appearance="portal" />}
+      />
+
+      {view === "list" ? (
+        <section
+          className="hacker-card-enter flex flex-col gap-3"
+          style={{ animationDelay: "100ms" }}
+        >
+          <SectionLabel>Your events · {events.length}</SectionLabel>
+          {events.length === 0 ? (
+            <p className="rounded-[1.25rem] border border-dashed border-[var(--bg-gray-dark)] bg-[var(--bg-white)] p-5 [font-family:var(--font-figtree)] text-sm text-[var(--text-secondary)]">
+              You have no events assigned yet.
+            </p>
+          ) : (
+            <div className="flex flex-col gap-3">
+              {events.map((event) => (
+                <EventListItem key={event.id} {...event} appearance="portal" />
+              ))}
+            </div>
+          )}
+        </section>
+      ) : (
+        <div className="hacker-card-enter overflow-hidden rounded-[1.5rem] border border-[color:var(--bg-gray-dark)]/65 bg-[var(--bg-white)] p-3 shadow-[0_10px_24px_rgba(15,42,67,0.06)] sm:p-5">
+          <EventCalendar items={events} />
         </div>
-        {events.length === 0 ? (
-          <p className="mt-2 text-sm text-muted-foreground">
-            You have no events assigned yet.
-          </p>
-        ) : view === "list" ? (
-          <div className="mt-2 flex flex-col gap-2">
-            {events.map((event) => (
-              <EventListItem key={event.id} {...event} />
-            ))}
-          </div>
-        ) : (
-          <div className="mt-4">
-            <EventCalendar items={events} />
-          </div>
-        )}
-      </div>
-    </div>
+      )}
+    </PortalPage>
   );
 }

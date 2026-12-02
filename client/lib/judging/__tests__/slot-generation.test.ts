@@ -11,6 +11,7 @@ function makeProjects(count: number, stream = "Maple Hall"): JudgingProject[] {
     members: [],
     description: null,
     room: null,
+    links: [],
   }));
 }
 

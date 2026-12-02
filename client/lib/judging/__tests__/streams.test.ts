@@ -11,6 +11,7 @@ const sample: JudgingProject[] = [
     members: [],
     description: null,
     room: null,
+    links: [],
   },
   {
     id: "b",
@@ -20,6 +21,7 @@ const sample: JudgingProject[] = [
     members: [],
     description: null,
     room: null,
+    links: [],
   },
 ];
 

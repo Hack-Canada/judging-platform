@@ -1,4 +1,4 @@
-import type { JudgingProject, SlotStatus } from "./types";
+import type { JudgingProject, JudgingProjectLink, JudgingProjectLinkKind, SlotStatus } from "./types";
 
 const TIME_OPTS: Intl.DateTimeFormatOptions = {
   hour: "numeric",
@@ -173,4 +173,35 @@ export function formatTeamLabel(project: JudgingProject): string {
   const team = project.team.trim();
   if (team) return team;
   return "Independent team";
+}
+
+/** Accepts bare domains ("devpost.com/…") and rejects non-http(s) schemes. */
+export function normalizeProjectUrl(value: string | null | undefined): string | null {
+  const trimmed = value?.trim();
+  if (!trimmed) return null;
+  const withScheme = /^[a-z][a-z\d+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const url = new URL(withScheme);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+    if (!url.hostname.includes(".")) return null;
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
+/** Builds the link list in display order, dropping empties and duplicate URLs. */
+export function buildProjectLinks(
+  raw: Partial<Record<JudgingProjectLinkKind, string | null>>,
+): JudgingProjectLink[] {
+  const order: JudgingProjectLinkKind[] = ["devpost", "github", "demo", "video"];
+  const seen = new Set<string>();
+  const links: JudgingProjectLink[] = [];
+  for (const kind of order) {
+    const url = normalizeProjectUrl(raw[kind]);
+    if (!url || seen.has(url)) continue;
+    seen.add(url);
+    links.push({ kind, url });
+  }
+  return links;
 }

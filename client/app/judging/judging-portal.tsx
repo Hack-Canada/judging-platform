@@ -1,23 +1,23 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Coffee, ListChecks, PartyPopper, Radio } from "lucide-react";
 import { ActionFeedback } from "@/components/judging/action-feedback";
-import { BreakBanner } from "@/components/judging/break-banner";
-import { CompletionBanner } from "@/components/judging/completion-banner";
+import { DecisionBar } from "@/components/judging/decision-bar";
 import { DelayControl } from "@/components/judging/delay-control";
-import { DeskQueue } from "@/components/judging/desk-queue";
+import { DeskHeader } from "@/components/judging/desk-header";
+import { DeskNotice, NoticeButton } from "@/components/judging/desk-notice";
 import { JudgeNotesPanel } from "@/components/judging/judge-notes-panel";
-import { JudgingFooter } from "@/components/judging/judging-footer";
-import { JudgingHeader } from "@/components/judging/judging-header";
-import { LiveRibbon } from "@/components/judging/live-ribbon";
 import { LoadingShell } from "@/components/judging/loading-shell";
-import { ProjectDetails, ProjectHero } from "@/components/judging/project-spotlight";
-import { ResetStreamConfirm } from "@/components/judging/reset-stream-confirm";
-import { ReviewStamp } from "@/components/judging/review-stamp";
-import { ScheduleDock } from "@/components/judging/schedule-dock";
-import { SessionRail } from "@/components/judging/session-rail";
-import { SkipReasonPicker } from "@/components/judging/skip-reason-picker";
-import { WinnerBurst } from "@/components/judging/winner-burst";
+import { ProjectPanel } from "@/components/judging/project-panel";
+import { ProjectQueue } from "@/components/judging/project-queue";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import {
   loadJudgeCode,
   normalizeJudgeCode,
@@ -144,8 +144,7 @@ export function JudgingPortal({
   const [skipPickerProjectId, setSkipPickerProjectId] = useState<string | null>(null);
   const [pendingSkipReason, setPendingSkipReason] = useState<SkipReason | null>(null);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
-  const [reviewStampTrigger, setReviewStampTrigger] = useState(0);
-  const [winnerBurstTrigger, setWinnerBurstTrigger] = useState(0);
+  const [queueOpen, setQueueOpen] = useState(false);
   const notesDebounceRef = useRef<number | null>(null);
 
   const judgeId = resolveJudgeId(judgeCode);
@@ -477,10 +476,6 @@ export function JudgingPortal({
       mode: "reviewed" | "skipped",
       reason: SkipReason | null = null
     ) => {
-      if (mode === "reviewed") {
-        setReviewStampTrigger((n) => n + 1);
-      }
-
       const skipLabel =
         reason === "absent"
           ? "Skipped - absent"
@@ -523,10 +518,8 @@ export function JudgingPortal({
       refreshPending();
 
       if (nextPicked) {
-        setWinnerBurstTrigger((n) => n + 1);
         // Winner pick implies you've reviewed this project.
         if (!judgedIds.has(projectId)) {
-          setReviewStampTrigger((n) => n + 1);
           finishDecision(projectId, "Winner pick · marked reviewed", "reviewed");
           return;
         }
@@ -630,6 +623,7 @@ export function JudgingPortal({
   const selectProject = useCallback((id: string) => {
     setActiveProjectId((prev) => (prev === id ? prev : id));
     setSkipPickerProjectId(null);
+    setQueueOpen(false);
     scrollToTop();
   }, []);
 
@@ -725,25 +719,21 @@ export function JudgingPortal({
     return <LoadingShell />;
   }
 
+  const headerProps = {
+    streams,
+    activeStreamId,
+    streamLocked,
+    progressByStream,
+    onSelectStream: persistAndSwitchStream,
+  };
+
   if (!activeProject || streamSlots.length === 0) {
     return (
-      <div className="flex min-h-0 flex-1 flex-col">
-        <JudgingHeader
-          judgedCount={0}
-          skippedCount={0}
-          totalCount={0}
-          streamName={activeStream?.shortName ?? activeStream?.name}
-          streams={streams}
-          activeStreamId={activeStreamId}
-          progressByStream={progressByStream}
-          onSelectStream={persistAndSwitchStream}
-          streamLocked={streamLocked}
-        />
+      <div className="flex min-h-dvh flex-col">
+        <DeskHeader {...headerProps} doneCount={0} totalCount={0} />
         <div className="mx-auto flex max-w-lg flex-1 flex-col justify-center px-6 py-24 text-center">
-          <h2 className="font-[family-name:var(--j-font-display)] text-3xl font-semibold tracking-tight text-[var(--j-ink)]">
-            Nothing scheduled
-          </h2>
-          <p className="mt-4 font-[family-name:var(--j-font-body)] text-lg leading-relaxed text-[var(--j-muted)]">
+          <h1 className="text-3xl font-black text-[var(--brand-secondary)]">Nothing scheduled</h1>
+          <p className="mt-3 text-base leading-relaxed text-[var(--text-secondary)]">
             {streamLocked
               ? "No projects are assigned to this stream yet."
               : streams.length > 1
@@ -755,202 +745,195 @@ export function JudgingPortal({
     );
   }
 
-  const skipPickerProject = skipPickerProjectId
-    ? projects.find((p) => p.id === skipPickerProjectId)
-    : undefined;
+  const orderedProjectIds: string[] = [];
+  for (const slot of streamSlots) {
+    if (!orderedProjectIds.includes(slot.projectId)) orderedProjectIds.push(slot.projectId);
+  }
+  const position = orderedProjectIds.indexOf(activeProject.id) + 1;
+  const { prev: prevId, next: nextId } = getAdjacentProjectIds(streamSlots, activeProject.id);
+  const skipping = skipPickerProjectId === activeProject.id;
+
+  const queue = (
+    <ProjectQueue
+      slots={streamSlots}
+      projects={projects}
+      activeProjectId={activeProject.id}
+      judgedIds={judgedIds}
+      skippedIds={skippedIds}
+      winnerIds={winnerIds}
+      onSelect={selectProject}
+      scheduleApproximate={scheduleApproximate}
+      className="min-h-0 flex-1"
+    />
+  );
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <ReviewStamp trigger={reviewStampTrigger} />
-      <WinnerBurst trigger={winnerBurstTrigger} />
-      <JudgingHeader
-        judgedCount={judgedCount}
-        skippedCount={skippedCount}
+    <div className="flex min-h-dvh flex-col">
+      <DeskHeader
+        {...headerProps}
+        doneCount={judgedCount + skippedCount}
         totalCount={totalCount}
-        streamName={activeStream?.shortName ?? activeStream?.name}
         syncStatus={syncStatus}
-        pendingSyncCount={pendingCount}
+        pendingCount={pendingCount}
         pendingSummary={pendingSummary}
         scheduleOffsetLabel={scheduleOffsetLabel}
-        streams={streams}
-        activeStreamId={activeStreamId}
-        progressByStream={progressByStream}
-        onSelectStream={persistAndSwitchStream}
-        streamLocked={streamLocked}
+        onOpenQueue={() => setQueueOpen(true)}
       />
 
-      {scheduleOffsetLabel ? (
-        <div className="j-delay-banner" role="status" aria-live="polite">
-          <span className="j-delay-banner-icon" aria-hidden>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M12 7v5l3 2" />
-            </svg>
-          </span>
-          <span className="j-delay-banner-label">Schedule delay</span>
-          <span className="j-delay-banner-value">Running {scheduleOffsetLabel}</span>
-          <span className="j-delay-banner-hint">
-            Every judge desk updates within ~10s
-          </span>
-        </div>
+      <div className="mx-auto grid w-full max-w-[1400px] flex-1 gap-6 px-4 pb-36 pt-5 sm:px-6 sm:pb-28 lg:grid-cols-[320px_minmax(0,1fr)]">
+        {/* Desktop: project list. Mobile: same list in a sheet (header button). */}
+        <aside
+          aria-label="Projects in this stream"
+          className="sticky top-[5.25rem] hidden h-[calc(100dvh-5.25rem-6.5rem)] flex-col gap-3 lg:flex"
+        >
+          {queue}
+          <DelayControl offsetMinutes={scheduleOffsetMinutes} onApplied={handleOffsetChange} />
+        </aside>
+
+        <main className="flex min-w-0 flex-col gap-4">
+          {showLiveRibbon && liveSlot && liveProject ? (
+            <DeskNotice
+              tone="live"
+              icon={<Radio className="size-4 text-[var(--text-danger)]" aria-hidden />}
+              title={`${liveProject.name} is pitching now`}
+              actions={
+                <NoticeButton onClick={() => selectProject(liveSlot.projectId)}>Go to live</NoticeButton>
+              }
+            >
+              You&apos;re looking at a different project.
+            </DeskNotice>
+          ) : breakState && breakNextProject ? (
+            <DeskNotice
+              tone="info"
+              icon={<Coffee className="size-4 text-[var(--text-primary)]" aria-hidden />}
+              title={`Break · next pitch in ${breakState.minutesUntil} min`}
+              actions={
+                activeProject.id !== breakState.nextProjectId ? (
+                  <NoticeButton variant="secondary" onClick={() => selectProject(breakState.nextProjectId)}>
+                    Open next
+                  </NoticeButton>
+                ) : undefined
+              }
+            >
+              Up next: {breakNextProject.name}
+            </DeskNotice>
+          ) : null}
+
+          {streamAllDone && activeStream ? (
+            showResetConfirm ? (
+              <DeskNotice
+                tone="warning"
+                title={`Reset all progress for ${activeStream.name}?`}
+                actions={
+                  <>
+                    <NoticeButton variant="secondary" onClick={() => setShowResetConfirm(false)}>
+                      Cancel
+                    </NoticeButton>
+                    <NoticeButton onClick={confirmResetStream}>Reset</NoticeButton>
+                  </>
+                }
+              >
+                Clears {judgedIds.size} marks on this device. Notes are kept.
+              </DeskNotice>
+            ) : (
+              <DeskNotice
+                tone="success"
+                icon={<PartyPopper className="size-4 text-emerald-600" aria-hidden />}
+                title="Stream complete. Thank you!"
+                actions={
+                  <NoticeButton variant="secondary" onClick={() => setShowResetConfirm(true)}>
+                    Reset stream
+                  </NoticeButton>
+                }
+              >
+                {judgedCount} reviewed, {skippedCount} skipped of {totalCount}.
+              </DeskNotice>
+            )
+          ) : null}
+
+          <ProjectPanel
+            project={activeProject}
+            slotStartTime={activeSlot?.startTime}
+            slotEndTime={activeSlot?.endTime}
+            slotRoom={activeSlot?.room}
+            isJudged={isJudged}
+            isSkipped={isSkipped}
+            skipReason={skipReasons[activeProject.id]}
+            notScheduled={notScheduled}
+            multipleSlots={multipleSlots}
+            nowMs={adjustedNow}
+            position={position}
+            total={orderedProjectIds.length}
+            onPrev={prevId ? () => selectProject(prevId) : undefined}
+            onNext={nextId ? () => selectProject(nextId) : undefined}
+          />
+
+          <JudgeNotesPanel
+            project={activeProject}
+            notes={notes[activeProject.id] ?? ""}
+            onChange={updateNotes}
+            syncStatus={syncStatus}
+            pendingNotesCount={pendingSummary.notesOnly}
+            rating={ratings[activeProject.id] ?? null}
+            onRate={(value) => rateProject(activeProject.id, value)}
+          />
+
+          <DelayControl
+            className="lg:hidden"
+            offsetMinutes={scheduleOffsetMinutes}
+            onApplied={handleOffsetChange}
+          />
+          {judgedEarly && !isSkipped ? (
+            <p className="text-center text-xs text-[var(--text-secondary)]">
+              Marked before its slot started.
+            </p>
+          ) : null}
+        </main>
+      </div>
+
+      <Sheet open={queueOpen} onOpenChange={setQueueOpen}>
+        <SheetContent side="left" className="flex w-[min(22rem,90vw)] flex-col gap-0 bg-[var(--bg-light)] p-4 pt-5">
+          <SheetHeader className="p-0 pb-3">
+            <SheetTitle className="flex items-center gap-2 text-lg font-bold text-[var(--brand-secondary)]">
+              <ListChecks className="size-5" aria-hidden />
+              Projects
+            </SheetTitle>
+            <SheetDescription className="text-[var(--text-secondary)]">
+              {judgedCount + skippedCount} of {totalCount} done in {activeStream?.shortName ?? activeStream?.name}
+            </SheetDescription>
+          </SheetHeader>
+          {queue}
+        </SheetContent>
+      </Sheet>
+
+      {feedback ? (
+        <ActionFeedback
+          message={feedback.message}
+          detail={feedback.detail}
+          actionLabel={feedback.actionLabel}
+          onAction={feedback.onAction}
+          onDismiss={() => setFeedback(null)}
+        />
       ) : null}
 
-      {streamAllDone && activeStream && (
-        <CompletionBanner
-          judgedCount={judgedCount}
-          skippedCount={skippedCount}
-          totalCount={totalCount}
-          streamName={activeStream.name}
-          onResetStream={() => setShowResetConfirm(true)}
-        />
-      )}
-
-      {showResetConfirm && activeStream && (
-        <div className="border-b border-[var(--hc-border)] bg-[var(--hc-white)] px-4 py-3 text-[var(--hc-ink)] sm:px-10">
-          <ResetStreamConfirm
-            streamName={activeStream.name}
-            judgedTotal={judgedIds.size}
-            onConfirm={confirmResetStream}
-            onCancel={() => setShowResetConfirm(false)}
-          />
-        </div>
-      )}
-
-      {breakState && breakNextProject && !showLiveRibbon && (
-        <BreakBanner
-          breakState={breakState}
-          nextProject={breakNextProject}
-          onGoToNext={() => selectProject(breakState.nextProjectId)}
-        />
-      )}
-
-      {showLiveRibbon && liveSlot && liveProject && (
-        <LiveRibbon
-          liveSlot={liveSlot}
-          liveProject={liveProject}
-          onGoToLive={() => selectProject(liveSlot.projectId)}
-        />
-      )}
-
-      <ProjectHero
-        project={activeProject}
-        slotStartTime={activeSlot?.startTime}
-        slotEndTime={activeSlot?.endTime}
-        slotStatus={activeSlot?.status ?? "upcoming"}
-        slotRoom={activeSlot?.room}
+      <DecisionBar
+        projectName={activeProject.name}
         isJudged={isJudged}
-        judgedEarly={judgedEarly}
-        notScheduled={notScheduled}
-        multipleSlots={multipleSlots}
-        nowMs={adjustedNow}
+        isSkipped={isSkipped}
+        isWinner={winnerIds.has(activeProject.id)}
+        onReviewed={() => completeJudging(activeProject.id, "reviewed")}
+        onStartSkip={() => startSkipFlow(activeProject.id)}
+        onUnmark={() => unmarkWithToast(activeProject.id)}
+        onToggleWinner={() => toggleWinner(activeProject.id)}
+        skipping={skipping}
+        skipReason={pendingSkipReason}
+        onSkipReason={setPendingSkipReason}
+        onConfirmSkip={() => completeJudging(activeProject.id, "skipped", pendingSkipReason)}
+        onCancelSkip={() => {
+          setSkipPickerProjectId(null);
+          setPendingSkipReason(null);
+        }}
       />
-
-      <div className="j-content">
-        <DeskQueue
-          slots={streamSlots}
-          projects={projects}
-          activeProjectId={activeProject.id}
-          judgedIds={judgedIds}
-          winnerIds={winnerIds}
-          onSelect={selectProject}
-        />
-        <div className="j-content-grid">
-          <div className="j-main-col min-w-0">
-            <ProjectDetails project={activeProject} />
-            <JudgeNotesPanel
-              project={activeProject}
-              notes={notes[activeProject.id] ?? ""}
-              onChange={updateNotes}
-              syncStatus={syncStatus}
-              pendingNotesCount={pendingSummary.notesOnly}
-              rating={ratings[activeProject.id] ?? null}
-              onRate={(value) => rateProject(activeProject.id, value)}
-            />
-          </div>
-
-          <aside className="j-rail-col hidden lg:block">
-            <div className="j-rail-stack">
-              <DelayControl
-                offsetMinutes={scheduleOffsetMinutes}
-                onApplied={handleOffsetChange}
-              />
-              <SessionRail
-                slots={streamSlots}
-                projects={projects}
-                activeProjectId={activeProject.id}
-                judgedIds={judgedIds}
-                skippedIds={skippedIds}
-                winnerIds={winnerIds}
-                onSelect={selectProject}
-                scheduleApproximate={scheduleApproximate}
-              />
-            </div>
-          </aside>
-        </div>
-      </div>
-
-      <div className="j-bottom-chrome">
-        <ScheduleDock
-          slots={streamSlots}
-          projects={projects}
-          activeProjectId={activeProject.id}
-          judgedIds={judgedIds}
-          skippedIds={skippedIds}
-          winnerIds={winnerIds}
-          judgedCount={judgedCount}
-          skippedCount={skippedCount}
-          totalCount={totalCount}
-          onSelect={selectProject}
-          scheduleApproximate={scheduleApproximate}
-          delayControl={
-            <DelayControl
-              offsetMinutes={scheduleOffsetMinutes}
-              onApplied={handleOffsetChange}
-              embedded
-            />
-          }
-        />
-
-        <footer className="j-footer">
-          {feedback && (
-            <ActionFeedback
-              message={feedback.message}
-              detail={feedback.detail}
-              actionLabel={feedback.actionLabel}
-              onAction={feedback.onAction}
-              onDismiss={() => setFeedback(null)}
-            />
-          )}
-          <div className="j-footer-inner">
-            {skipPickerProject ? (
-              <SkipReasonPicker
-                projectName={skipPickerProject.name}
-                selected={pendingSkipReason}
-                onSelect={setPendingSkipReason}
-                onConfirm={() =>
-                  completeJudging(skipPickerProject.id, "skipped", pendingSkipReason)
-                }
-                onCancel={() => {
-                  setSkipPickerProjectId(null);
-                  setPendingSkipReason(null);
-                }}
-              />
-            ) : (
-              <JudgingFooter
-                isJudged={isJudged}
-                isSkipped={isSkipped}
-                isWinner={winnerIds.has(activeProject.id)}
-                activeSlotLive={activeSlot?.status === "live"}
-                notScheduled={notScheduled}
-                onSkip={() => startSkipFlow(activeProject.id)}
-                onReviewed={() => completeJudging(activeProject.id, "reviewed")}
-                onUnmark={() => unmarkWithToast(activeProject.id)}
-                onToggleWinner={() => toggleWinner(activeProject.id)}
-              />
-            )}
-          </div>
-        </footer>
-      </div>
     </div>
   );
 }

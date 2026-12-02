@@ -1,24 +1,10 @@
-"use client";
-
 import type { ReactNode } from "react";
 
-import ClickSpark from "@/components/ClickSpark";
-import { JudgeDeskBuddy } from "@/components/judging/judge-desk-buddy";
-
+// Page frame for the judge desk: portal background + Figtree body text.
 export function JudgingShell({ children }: { children: ReactNode }) {
   return (
-    <div className="judging-shell" data-judging-shell>
-      <ClickSpark
-        sparkColor="#4da3ff"
-        sparkSize={8}
-        sparkRadius={20}
-        sparkCount={10}
-        duration={460}
-        extraScale={1.15}
-      >
-        <div className="judging-shell-inner">{children}</div>
-        <JudgeDeskBuddy />
-      </ClickSpark>
+    <div className="min-h-dvh w-full bg-[var(--bg-light)] [font-family:var(--font-figtree)] text-[var(--text-body)]">
+      {children}
     </div>
   );
 }
