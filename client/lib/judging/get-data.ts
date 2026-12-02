@@ -3,6 +3,7 @@ import {
   generateBoundedSyntheticSlots,
   readSlotGenerationConfig,
 } from "./slot-generation";
+import { buildProjectLinks } from "./format";
 import { buildStreamsFromProjects, filterProjectsByAllowList } from "./streams";
 import type { JudgingProject, JudgingSlot, JudgingStream } from "./types";
 
@@ -12,6 +13,10 @@ type ProjectRow = {
   tracks: string[] | null;
   members: string[] | null;
   submitter_name: string | null;
+  devpost_link: string | null;
+  git_repo: string | null;
+  live_post_demo: string | null;
+  youtube_demo: string | null;
 };
 
 function mapProject(row: ProjectRow): JudgingProject {
@@ -23,6 +28,12 @@ function mapProject(row: ProjectRow): JudgingProject {
     members: row.members ?? [],
     description: null,
     room: null,
+    links: buildProjectLinks({
+      devpost: row.devpost_link,
+      github: row.git_repo,
+      demo: row.live_post_demo,
+      video: row.youtube_demo,
+    }),
   };
 }
 
@@ -55,9 +66,20 @@ export async function getJudgingDataset(options?: {
   let rows: ProjectRow[];
   try {
     const sql = getSql();
+    // Link columns come from the Devpost import and aren't in db/projects.sql;
+    // reading them via to_jsonb yields NULL instead of failing when absent.
     rows = (await sql`
-      SELECT id, project_name, tracks, members, submitter_name
-      FROM projects
+      SELECT
+        id,
+        project_name,
+        tracks,
+        members,
+        submitter_name,
+        to_jsonb(p) ->> 'devpost_link' AS devpost_link,
+        to_jsonb(p) ->> 'git_repo' AS git_repo,
+        to_jsonb(p) ->> 'live_post_demo' AS live_post_demo,
+        to_jsonb(p) ->> 'youtube_demo' AS youtube_demo
+      FROM projects p
       ORDER BY project_name
     `) as ProjectRow[];
   } catch (error) {

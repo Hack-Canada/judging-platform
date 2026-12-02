@@ -10,6 +10,7 @@ const base: JudgingProject = {
   members: [],
   description: null,
   room: null,
+  links: [],
 };
 
 describe("formatTeamLabel", () => {

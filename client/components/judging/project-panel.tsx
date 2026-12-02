@@ -1,6 +1,18 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Clock, MapPin, Users } from "lucide-react";
+import {
+  ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  ExternalLink,
+  Github,
+  Globe,
+  MapPin,
+  Play,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 
 import {
   deriveSlotStatus,
@@ -12,7 +24,11 @@ import {
   isValidRoom,
   resolveSlotRoom,
 } from "@/lib/judging/format";
-import type { JudgingProject, SkipReason } from "@/lib/judging/types";
+import type {
+  JudgingProject,
+  JudgingProjectLinkKind,
+  SkipReason,
+} from "@/lib/judging/types";
 import { cn } from "@/lib/utils";
 
 const SKIP_LABELS: Record<SkipReason, string> = {
@@ -66,6 +82,13 @@ const TONES: Record<Status["tone"], string> = {
   skipped: "border-[var(--bg-gray-dark)] bg-[var(--bg-gray)] text-[var(--text-secondary)]",
   late: "border-amber-500/35 bg-amber-500/10 text-amber-700",
   muted: "border-[var(--bg-gray-dark)] bg-[var(--bg-gray)] text-[var(--text-secondary)]",
+};
+
+const LINK_META: Record<JudgingProjectLinkKind, { label: string; icon: LucideIcon }> = {
+  devpost: { label: "Devpost", icon: ExternalLink },
+  github: { label: "GitHub", icon: Github },
+  demo: { label: "Live demo", icon: Globe },
+  video: { label: "Video", icon: Play },
 };
 
 /** The project being judged: who, when, where, and what it is. */
@@ -136,6 +159,29 @@ export function ProjectPanel(props: ProjectPanelProps) {
               {track}
             </li>
           ))}
+        </ul>
+      ) : null}
+
+      {project.links.length > 0 ? (
+        <ul className="mt-4 flex flex-wrap gap-2" aria-label="Project links">
+          {project.links.map((link) => {
+            const { label, icon: Icon } = LINK_META[link.kind];
+            return (
+              <li key={link.kind}>
+                <a
+                  href={link.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[var(--bg-gray-dark)] bg-[var(--bg-white)] px-3.5 text-sm font-semibold text-[var(--brand-secondary)] transition-colors hover:border-[var(--brand-primary)] hover:bg-[var(--bg-primary-light)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-primary)]"
+                >
+                  <Icon className="size-4 text-[var(--text-primary)]" aria-hidden />
+                  {label}
+                  <ArrowUpRight className="size-3.5 text-[var(--text-secondary)]" aria-hidden />
+                  <span className="sr-only">(opens in a new tab)</span>
+                </a>
+              </li>
+            );
+          })}
         </ul>
       ) : null}
 
