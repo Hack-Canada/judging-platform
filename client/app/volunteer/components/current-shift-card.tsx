@@ -1,6 +1,6 @@
 import type { Shift } from "@/app/volunteer/data/shifts";
 import { ShiftCard } from "@/app/volunteer/components/shift-card";
-import { SectionLabel } from "@/app/volunteer/components/section-label";
+import { SectionLabel } from "@/components/portal/section-label";
 
 export function CurrentShiftCard({
   shift,
