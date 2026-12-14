@@ -5,7 +5,7 @@ import { PortalPage, PortalPageHeader } from "@/components/portal/portal-page-he
 export function ComingSoon({ title }: { title: string }) {
   return (
     <PortalPage>
-      <PortalPageHeader eyebrow="Sponsor" title={title} />
+      <PortalPageHeader eyebrow="Sponsor" title={title} accent="sponsor" />
       <div
         className="hacker-card-enter flex flex-col items-center gap-3 rounded-[1.5rem] border border-dashed border-[var(--bg-gray-dark)] bg-[var(--bg-white)] px-6 py-16 text-center [font-family:var(--font-figtree)]"
         style={{ animationDelay: "100ms" }}

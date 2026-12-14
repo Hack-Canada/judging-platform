@@ -1,5 +1,10 @@
 import type { ReactNode } from "react";
 
+import {
+  portalAccentClasses,
+  type PortalAccent,
+} from "@/components/portal/portal-accent";
+
 // Page title block used across portal pages: mono eyebrow, bold display
 // title, short description, and an optional slot for actions on the right.
 export function PortalPageHeader({
@@ -7,11 +12,14 @@ export function PortalPageHeader({
   title,
   description,
   actions,
+  accent = "primary",
 }: {
   eyebrow: string;
   title: string;
   description?: string;
   actions?: ReactNode;
+  /** Colours the eyebrow to match the portal's sidebar accent. */
+  accent?: PortalAccent;
 }) {
   return (
     <header
@@ -19,7 +27,9 @@ export function PortalPageHeader({
       style={{ animationDelay: "40ms" }}
     >
       <div>
-        <p className="[font-family:var(--font-jetbrains-mono)] text-xs font-semibold uppercase tracking-[0.12em] text-[var(--text-primary)]">
+        <p
+          className={`[font-family:var(--font-jetbrains-mono)] text-xs font-semibold uppercase tracking-[0.12em] ${portalAccentClasses[accent].eyebrow}`}
+        >
           {eyebrow}
         </p>
         <h1 className="[font-family:var(--font-figtree)] text-3xl font-black text-[var(--brand-secondary)]">

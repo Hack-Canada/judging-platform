@@ -9,6 +9,7 @@ export default async function SchedulePage() {
     <PortalPage>
       <PortalPageHeader
         eyebrow="Sponsor"
+        accent="sponsor"
         title="Schedule"
         description="Events relevant to sponsors. Your own sessions are highlighted."
       />

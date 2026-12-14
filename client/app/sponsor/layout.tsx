@@ -2,7 +2,7 @@ import ClickSpark from "@/components/ClickSpark";
 import { SponsorSidebar } from "@/app/sponsor/components/sponsor-sidebar";
 
 // Same shell as the hacker and volunteer portals so every portal reads as
-// one product.
+// one product; the gold sponsor accent (sidebar, headers, sparks) sets it apart.
 export default function SponsorLayout({
   children,
 }: {
@@ -11,7 +11,7 @@ export default function SponsorLayout({
   return (
     <div className="h-dvh w-screen overflow-hidden bg-[var(--bg-light)]">
       <ClickSpark
-        sparkColor="#4da3ff"
+        sparkColor="#f2b24c"
         sparkSize={9}
         sparkRadius={22}
         sparkCount={8}

@@ -16,6 +16,7 @@ export function SponsorDashboard({ events }: { events: ScheduleEvent[] }) {
     <PortalPage>
       <PortalPageHeader
         eyebrow="Sponsor"
+        accent="sponsor"
         title="Dashboard"
         description="The sessions and booth slots you're running this weekend."
         actions={<ViewToggle view={view} onChange={setView} appearance="portal" />}

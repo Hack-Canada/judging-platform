@@ -12,6 +12,8 @@ export function SponsorSidebar() {
       portalName="Sponsor portal"
       tagline="Your booth, sessions and the event, in one place."
       links={sponsorNavItems}
+      roleLabel="Sponsor"
+      accent="sponsor"
     />
   );
 }

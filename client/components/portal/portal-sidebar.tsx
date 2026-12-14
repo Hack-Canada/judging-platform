@@ -13,10 +13,15 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import {
+  portalAccentClasses,
+  type PortalAccent,
+} from "@/components/portal/portal-accent";
 
 // Shared HackCanada portal navigation: a soft gradient rail on desktop and a
 // top bar + slide-over sheet on mobile. Originally the hacker sidebar; other
-// portals (volunteer, …) reuse it so every portal looks like one product.
+// portals (volunteer, sponsor, …) reuse it so every portal looks like one
+// product; `accent` and `roleLabel` give each portal a light identity.
 
 export type PortalLink = {
   label: string;
@@ -32,6 +37,10 @@ type PortalSidebarProps = {
   /** One-liner under the brand in the mobile sheet. */
   tagline: string;
   links: PortalLink[];
+  /** Short role pill shown beside the wordmark, e.g. "Sponsor". */
+  roleLabel?: string;
+  /** Accent that sets this portal apart. Defaults to the shared blue. */
+  accent?: PortalAccent;
 };
 
 function isRouteActive(pathname: string, href: string, homeHref: string) {
@@ -51,9 +60,11 @@ function navigationLinkClassName(isActive: boolean) {
 function NavigationLinkContent({
   link,
   isActive,
+  accent,
 }: {
   link: PortalLink;
   isActive: boolean;
+  accent: PortalAccent;
 }) {
   const Icon = link.icon;
 
@@ -68,21 +79,45 @@ function NavigationLinkContent({
       {isActive && (
         <span
           aria-hidden="true"
-          className="size-1.5 shrink-0 rounded-full bg-[var(--brand-accent)] shadow-[0_0_0_4px_rgba(0,208,192,0.1)]"
+          className={`size-1.5 shrink-0 rounded-full ${portalAccentClasses[accent].activeDot}`}
         />
       )}
     </>
   );
 }
 
-function BrandStripe({ className = "" }: { className?: string }) {
+function BrandStripe({
+  accent,
+  className = "",
+}: {
+  accent: PortalAccent;
+  className?: string;
+}) {
   return (
     <div
       aria-hidden="true"
       className={`flex h-1 overflow-hidden rounded-full ${className}`}
     >
-      <span className="flex-[2] bg-[var(--brand-primary)]" />
+      <span className={`flex-[2] ${portalAccentClasses[accent].stripe}`} />
     </div>
+  );
+}
+
+function RolePill({
+  label,
+  accent,
+  className = "",
+}: {
+  label: string;
+  accent: PortalAccent;
+  className?: string;
+}) {
+  return (
+    <span
+      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 [font-family:var(--font-jetbrains-mono)] text-[11px] font-semibold uppercase leading-4 tracking-[0.12em] ${portalAccentClasses[accent].pill} ${className}`}
+    >
+      {label}
+    </span>
   );
 }
 
@@ -91,18 +126,24 @@ export function PortalSidebar({
   portalName,
   tagline,
   links,
+  roleLabel,
+  accent = "primary",
 }: PortalSidebarProps) {
   const pathname = usePathname();
+  const accentClasses = portalAccentClasses[accent];
 
   return (
     <>
       <header className="z-40 flex h-16 shrink-0 items-center justify-between border-b border-[color:var(--bg-gray-dark)]/55 bg-white px-4 lg:hidden">
-        <Link
-          href={homeHref}
-          className="[font-family:var(--font-fredoka)] text-xl font-semibold tracking-[-0.02em] text-[var(--brand-secondary)]"
-        >
-          Hack<span className="text-[var(--text-primary)]">Canada</span>
-        </Link>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <Link
+            href={homeHref}
+            className="[font-family:var(--font-fredoka)] text-xl font-semibold tracking-[-0.02em] text-[var(--brand-secondary)]"
+          >
+            Hack<span className="text-[var(--text-primary)]">Canada</span>
+          </Link>
+          {roleLabel ? <RolePill label={roleLabel} accent={accent} /> : null}
+        </div>
 
         <Sheet>
           <SheetTrigger asChild>
@@ -116,13 +157,16 @@ export function PortalSidebar({
           </SheetTrigger>
           <SheetContent
             side="right"
-            className="border-[color:var(--brand-primary)]/18 bg-[linear-gradient(180deg,#eef7ff_0%,#dcebfb_58%,#cfe5fb_100%)] p-0 text-[var(--text-body)] [&_[data-slot=sheet-close]]:text-[var(--brand-secondary)] [&_[data-slot=sheet-close]]:hover:bg-white/60"
+            className={`border-[color:var(--brand-primary)]/18 ${accentClasses.rail} p-0 text-[var(--text-body)] [&_[data-slot=sheet-close]]:text-[var(--brand-secondary)] [&_[data-slot=sheet-close]]:hover:bg-white/60`}
           >
             <SheetHeader className="border-b border-[color:var(--brand-primary)]/15 px-6 pb-6 pt-7">
               <SheetTitle className="[font-family:var(--font-fredoka)] text-2xl font-semibold tracking-[-0.03em] text-[var(--brand-secondary)]">
                 Hack
                 <span className="text-[var(--text-primary)]">Canada</span>
               </SheetTitle>
+              {roleLabel ? (
+                <RolePill label={roleLabel} accent={accent} className="w-fit" />
+              ) : null}
               <SheetDescription className="[font-family:var(--font-figtree)] text-[var(--text-secondary)]">
                 {tagline}
               </SheetDescription>
@@ -141,19 +185,25 @@ export function PortalSidebar({
                       aria-current={isActive ? "page" : undefined}
                       className={navigationLinkClassName(isActive)}
                     >
-                      <NavigationLinkContent link={link} isActive={isActive} />
+                      <NavigationLinkContent
+                        link={link}
+                        isActive={isActive}
+                        accent={accent}
+                      />
                     </Link>
                   </SheetClose>
                 );
               })}
             </nav>
-            <BrandStripe className="mx-6 mt-6 opacity-90" />
+            <BrandStripe accent={accent} className="mx-6 mt-6 opacity-90" />
           </SheetContent>
         </Sheet>
       </header>
 
       <aside className="hidden h-dvh w-[270px] shrink-0 bg-[var(--bg-light)] p-4 lg:block">
-        <div className="relative flex h-full flex-col overflow-hidden rounded-[2rem] border border-white/80 bg-[linear-gradient(180deg,#eef7ff_0%,#dcebfb_58%,#cfe5fb_100%)] px-5 pb-5 pt-7 shadow-[0_18px_42px_rgba(77,163,255,0.12)]">
+        <div
+          className={`relative flex h-full flex-col overflow-hidden rounded-[2rem] border border-white/80 ${accentClasses.rail} px-5 pb-5 pt-7 shadow-[0_18px_42px_rgba(77,163,255,0.12)]`}
+        >
           <div className="relative px-3 pb-6">
             <Link
               href={homeHref}
@@ -161,7 +211,12 @@ export function PortalSidebar({
             >
               HackCanada
             </Link>
-            <BrandStripe className="mt-5 max-w-[112px]" />
+            {roleLabel ? (
+              <div className="mt-2">
+                <RolePill label={roleLabel} accent={accent} />
+              </div>
+            ) : null}
+            <BrandStripe accent={accent} className="mt-5 max-w-[112px]" />
           </div>
 
           <nav aria-label={portalName} className="relative mt-5 flex flex-col gap-1">
@@ -174,7 +229,11 @@ export function PortalSidebar({
                   aria-current={isActive ? "page" : undefined}
                   className={navigationLinkClassName(isActive)}
                 >
-                  <NavigationLinkContent link={link} isActive={isActive} />
+                  <NavigationLinkContent
+                    link={link}
+                    isActive={isActive}
+                    accent={accent}
+                  />
                 </Link>
               );
             })}
@@ -183,7 +242,7 @@ export function PortalSidebar({
           <div className="relative mt-auto px-3 pb-1">
             <span
               aria-hidden="true"
-              className="block size-2 rounded-full bg-[var(--brand-accent)]"
+              className={`block size-2 rounded-full ${accentClasses.footerDot}`}
             />
           </div>
         </div>
