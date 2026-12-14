@@ -6,6 +6,15 @@ export type JudgingProject = {
   members: string[];
   description: string | null;
   room: string | null;
+  /** Submission links (Devpost, GitHub, …), deduped, http(s) only. */
+  links: JudgingProjectLink[];
+};
+
+export type JudgingProjectLinkKind = "devpost" | "github" | "demo" | "video";
+
+export type JudgingProjectLink = {
+  kind: JudgingProjectLinkKind;
+  url: string;
 };
 
 export type JudgingStream = {

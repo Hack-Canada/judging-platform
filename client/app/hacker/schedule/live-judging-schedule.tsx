@@ -1,9 +1,13 @@
 "use client";
 
-import { useMemo } from "react";
+import { useId, useMemo, useState } from "react";
 import { Radio, MapPin, Loader2 } from "lucide-react";
 import { useLiveSchedule } from "@/hooks/use-live-schedule";
 import type { ScheduleSlot } from "@/lib/schedule";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
 
 // Read-only, live view of the judging pitch schedule for hackers. Reads the
 // same `schedule_slots` the admin edits (via GET /api/schedule) and polls, so
@@ -21,12 +25,29 @@ function fmtTime(iso: string) {
 
 type TimeGroup = { key: string; time: string; pitches: ScheduleSlot[] };
 
+const ALL_TEAMS = "";
+
 export function LiveJudgingSchedule() {
   const { slots, loaded } = useLiveSchedule([]);
+  const [team, setTeam] = useState<string>(ALL_TEAMS);
+  const selectId = useId();
+
+  const teams = useMemo(
+    () =>
+      [...new Set(slots.map((s) => s.projectName))].sort((a, b) =>
+        a.localeCompare(b),
+      ),
+    [slots],
+  );
+
+  // If the picked team disappears from the live data (deleted/renamed by an
+  // admin), fall back to showing everyone rather than an empty list.
+  const activeTeam = team && teams.includes(team) ? team : ALL_TEAMS;
 
   const groups = useMemo<TimeGroup[]>(() => {
     const map = new Map<string, TimeGroup>();
     for (const s of slots) {
+      if (activeTeam && s.projectName !== activeTeam) continue;
       const g = map.get(s.scheduledAt);
       if (g) g.pitches.push(s);
       else
@@ -41,7 +62,7 @@ export function LiveJudgingSchedule() {
     return [...map.values()].sort(
       (a, b) => new Date(a.time).getTime() - new Date(b.time).getTime(),
     );
-  }, [slots]);
+  }, [slots, activeTeam]);
 
   return (
     <section className="rounded-[1.5rem] border border-[color:var(--bg-gray-dark)]/65 bg-[var(--bg-white)] p-4 shadow-[0_10px_24px_rgba(15,42,67,0.06)] sm:p-6">
@@ -54,22 +75,48 @@ export function LiveJudgingSchedule() {
             Judging Schedule
           </h2>
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-700">
-          <Radio className="size-3.5 animate-pulse" />
-          Live
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <label
+            htmlFor={selectId}
+            className="[font-family:var(--font-jetbrains-mono)] text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--text-secondary)]"
+          >
+            Team
+          </label>
+          <NativeSelect
+            id={selectId}
+            value={activeTeam}
+            onChange={(e) => setTeam(e.target.value)}
+            disabled={teams.length === 0}
+            className="min-w-[12rem] max-w-[16rem] rounded-xl bg-[var(--bg-white)] [font-family:var(--font-figtree)]"
+          >
+            <NativeSelectOption value={ALL_TEAMS}>All teams</NativeSelectOption>
+            {teams.map((name) => (
+              <NativeSelectOption key={name} value={name}>
+                {name}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-700">
+            <Radio className="size-3.5 animate-pulse" />
+            Live
+          </span>
+        </div>
       </header>
 
       {!loaded ? (
         <div className="flex items-center gap-2 py-10 text-sm text-[var(--text-secondary)]">
           <Loader2 className="size-4 animate-spin" /> Loading schedule…
         </div>
-      ) : groups.length === 0 ? (
+      ) : slots.length === 0 ? (
         <p className="py-10 text-center text-sm text-[var(--text-secondary)]">
           The judging schedule hasn&apos;t been published yet. Check back soon.
         </p>
+      ) : groups.length === 0 ? (
+        <p className="py-10 text-center text-sm text-[var(--text-secondary)]">
+          No pitch slots for this team yet.
+        </p>
       ) : (
-        <div className="space-y-4">
+        <div className="max-h-[22rem] space-y-4 overflow-y-auto overscroll-contain pr-1 sm:max-h-[26rem]">
           {groups.map((g) => (
             <div
               key={g.key}

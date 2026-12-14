@@ -1,30 +1,9 @@
-import {
-  DashboardSquare01Icon,
-  Calendar01Icon,
-  CalendarCheckIn01Icon,
-} from "@hugeicons/core-free-icons";
-import type { IconSvgElement } from "@hugeicons/react";
+import { CalendarDays, ClipboardCheck, LayoutDashboard } from "lucide-react";
 
-export interface SponsorNavItem {
-  title: string;
-  url: string;
-  icon: IconSvgElement;
-}
+import type { PortalLink } from "@/components/portal/portal-sidebar";
 
-export const sponsorNavItems: SponsorNavItem[] = [
-  {
-    title: "Sponsor Dashboard",
-    url: "/sponsor",
-    icon: DashboardSquare01Icon,
-  },
-  {
-    title: "Schedule",
-    url: "/sponsor/schedule",
-    icon: Calendar01Icon,
-  },
-  {
-    title: "Check-In",
-    url: "/sponsor/check-in",
-    icon: CalendarCheckIn01Icon,
-  },
+export const sponsorNavItems: PortalLink[] = [
+  { label: "Dashboard", href: "/sponsor", icon: LayoutDashboard },
+  { label: "Schedule", href: "/sponsor/schedule", icon: CalendarDays },
+  { label: "Check-in", href: "/sponsor/check-in", icon: ClipboardCheck },
 ];
