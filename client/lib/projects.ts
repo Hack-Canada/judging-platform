@@ -1,4 +1,5 @@
 import { getSql } from "@/lib/db";
+import { CACHE_KEYS, cached } from "@/lib/server-cache";
 
 export type JsonValue =
   | string
@@ -239,7 +240,13 @@ function normalizeProject(row: Record<string, unknown>, index: number): Project 
   };
 }
 
-export async function getDatabaseTables(): Promise<DatabaseTable[]> {
+// Table discovery scans information_schema; the schema only changes on deploys
+// or migrations, so cache it per instance instead of scanning on every page view.
+export function getDatabaseTables(): Promise<DatabaseTable[]> {
+  return cached(CACHE_KEYS.dbTables, 60_000, loadDatabaseTables);
+}
+
+async function loadDatabaseTables(): Promise<DatabaseTable[]> {
   const sql = getSql();
 
   const rows = await sql`
@@ -265,7 +272,13 @@ export async function getDatabaseTables(): Promise<DatabaseTable[]> {
   }));
 }
 
-export async function getProjects(): Promise<ProjectsResult> {
+// /hacker/projects and /api/projects read the whole projects table; serve it
+// from a short per-instance cache so a crowd of viewers costs one query per 10s.
+export function getProjects(): Promise<ProjectsResult> {
+  return cached(CACHE_KEYS.hackerProjects, 10_000, loadProjects);
+}
+
+async function loadProjects(): Promise<ProjectsResult> {
   const sql = getSql();
   const availableTables = await getDatabaseTables();
   const sourceTable = findProjectTable(availableTables);
@@ -296,7 +309,15 @@ export async function getProjects(): Promise<ProjectsResult> {
   };
 }
 
-export async function getProjectScheduleSlots(
+export function getProjectScheduleSlots(
+  availableTables?: DatabaseTable[]
+): Promise<ProjectScheduleSlot[]> {
+  return cached(CACHE_KEYS.projectScheduleSlots, 5_000, () =>
+    loadProjectScheduleSlots(availableTables)
+  );
+}
+
+async function loadProjectScheduleSlots(
   availableTables?: DatabaseTable[]
 ): Promise<ProjectScheduleSlot[]> {
   const sql = getSql();

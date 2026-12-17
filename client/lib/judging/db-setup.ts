@@ -1,6 +1,29 @@
 import { getSql } from "@/lib/db";
 import type { NeonQueryFunction } from "@neondatabase/serverless";
+import { CACHE_KEYS, cached, invalidate } from "@/lib/server-cache";
+
 let ensured = false;
+let ensuring: Promise<void> | null = null;
+
+/** Columns the current code needs; if they all exist, setup is a single catalog read. */
+const REQUIRED_COLUMNS: Record<string, string[]> = {
+  judging_event_config: ["key", "value"],
+  judgments: ["judge_id", "round", "winner_pick", "rating"],
+  judging_sync_log: ["judge_id", "round", "winner_pick", "rating"],
+};
+
+async function schemaIsCurrent(sql: NeonQueryFunction<false, false>): Promise<boolean> {
+  const rows = await sql`
+    SELECT table_name, column_name
+    FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name IN ('judging_event_config', 'judgments', 'judging_sync_log')
+  `;
+  const have = new Set(rows.map((r) => `${r.table_name}.${r.column_name}`));
+  return Object.entries(REQUIRED_COLUMNS).every(([table, cols]) =>
+    cols.every((col) => have.has(`${table}.${col}`))
+  );
+}
 
 async function migrateLegacySyncLog(sql: NeonQueryFunction<false, false>) {
   const tables = await sql`
@@ -87,7 +110,20 @@ async function migrateWinnerColumns(sql: NeonQueryFunction<false, false>) {
  */
 export async function ensureJudgingTables() {
   if (ensured) return;
+  // Concurrent first requests on a fresh instance share one setup run instead
+  // of each firing the same DDL (ALTER TABLE takes an exclusive lock).
+  ensuring ??= runEnsureJudgingTables().finally(() => {
+    ensuring = null;
+  });
+  return ensuring;
+}
+
+async function runEnsureJudgingTables() {
   const sql = getSql();
+  if (await schemaIsCurrent(sql)) {
+    ensured = true;
+    return;
+  }
 
   await sql`
     CREATE TABLE IF NOT EXISTS judging_event_config (
@@ -141,13 +177,17 @@ export async function getScheduleOffsetMinutes(): Promise<number> {
     return Number(process.env.JUDGING_SCHEDULE_OFFSET_MINUTES ?? 0) || 0;
   }
   try {
-    await ensureJudgingTables();
-    const sql = getSql();
-    const rows = await sql`
-      SELECT value FROM judging_event_config WHERE key = 'schedule'
-    `;
-    const value = rows[0]?.value as { scheduleOffsetMinutes?: number } | undefined;
-    return Number(value?.scheduleOffsetMinutes ?? 0) || 0;
+    // Every judge desk polls this; a 2s per-instance cache keeps it to one
+    // query per instance no matter how many judges are online.
+    return await cached(CACHE_KEYS.judgingOffset, 2_000, async () => {
+      await ensureJudgingTables();
+      const sql = getSql();
+      const rows = await sql`
+        SELECT value FROM judging_event_config WHERE key = 'schedule'
+      `;
+      const value = rows[0]?.value as { scheduleOffsetMinutes?: number } | undefined;
+      return Number(value?.scheduleOffsetMinutes ?? 0) || 0;
+    });
   } catch {
     return Number(process.env.JUDGING_SCHEDULE_OFFSET_MINUTES ?? 0) || 0;
   }
@@ -168,11 +208,13 @@ export async function setScheduleOffsetMinutes(minutes: number): Promise<number>
     ON CONFLICT (key) DO UPDATE
     SET value = ${payload}::jsonb, updated_at = now()
   `;
+  invalidate(CACHE_KEYS.judgingOffset);
   return next;
 }
 
 /** Add minutes to the current judging schedule offset. */
 export async function bumpScheduleOffsetMinutes(deltaMinutes: number): Promise<number> {
+  invalidate(CACHE_KEYS.judgingOffset); // add to the real value, not a cached one
   const current = await getScheduleOffsetMinutes();
   return setScheduleOffsetMinutes(current + deltaMinutes);
 }

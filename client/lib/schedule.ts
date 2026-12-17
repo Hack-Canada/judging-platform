@@ -1,5 +1,6 @@
 import type { Project } from "@/lib/queries";
 import { getSql } from "@/lib/db";
+import { CACHE_KEYS, invalidate } from "@/lib/server-cache";
 
 // Draft schedule generation. Until the real `schedule_slots` table exists
 // (see db/schedule-schema.sql), we derive a plausible schedule from the
@@ -75,6 +76,7 @@ export async function seedScheduleIfEmpty(
       ${times}::timestamptz[], ${durations}::int[]
     )
   `;
+  invalidate(CACHE_KEYS.schedule, CACHE_KEYS.projectScheduleSlots);
   return draft.length;
 }
 
@@ -120,6 +122,7 @@ export async function updateSlot(
     RETURNING s.id, s.room, s.track, s.scheduled_at, s.duration_minutes,
               (SELECT project_name FROM projects WHERE id = s.project_id) AS project_name
   `;
+  invalidate(CACHE_KEYS.schedule, CACHE_KEYS.projectScheduleSlots);
   const r = rows[0];
   if (!r) return null;
   return {
@@ -136,6 +139,7 @@ export async function deleteSlot(id: string): Promise<boolean> {
   const sql = getSql();
   const rows =
     await sql`DELETE FROM schedule_slots WHERE id = ${id} RETURNING id`;
+  invalidate(CACHE_KEYS.schedule, CACHE_KEYS.projectScheduleSlots);
   return rows.length > 0;
 }
 
@@ -154,6 +158,7 @@ export async function createSlot(input: {
     RETURNING id, room, track, scheduled_at, duration_minutes,
               (SELECT project_name FROM projects WHERE id = ${input.projectId}) AS project_name
   `;
+  invalidate(CACHE_KEYS.schedule, CACHE_KEYS.projectScheduleSlots);
   const r = rows[0];
   if (!r) return null;
   return {
@@ -175,5 +180,6 @@ export async function applyGlobalDelay(minutes: number): Promise<number> {
         updated_at = now()
     RETURNING id
   `;
+  invalidate(CACHE_KEYS.schedule, CACHE_KEYS.projectScheduleSlots);
   return rows.length;
 }

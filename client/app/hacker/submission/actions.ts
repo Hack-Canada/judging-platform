@@ -3,6 +3,50 @@
 import { redirect } from "next/navigation";
 
 import { getSql } from "@/lib/db";
+import { CACHE_KEYS, invalidate } from "@/lib/server-cache";
+
+// The submission tables used to be created/altered on every submit. ALTER TABLE
+// takes an exclusive lock on `projects`, so during a submission rush every
+// reader (judges, schedule, admin) queued behind it. The schema now lives in
+// db/projects.sql (applied once); this guard only checks that the columns the
+// insert needs exist, once per server instance.
+const SUBMISSION_COLUMNS = [
+  "projects.elevator_pitch",
+  "projects.full_description",
+  "projects.built_with",
+  "projects.git_repo",
+  "projects.live_post_demo",
+  "projects.youtube_demo",
+  "projects.challenges_faced",
+  "projects.lessons_learned",
+  "projects.next_steps",
+  "project_emergency_contacts.contact_name",
+];
+
+let schemaChecked: Promise<void> | null = null;
+
+function ensureSubmissionSchema(): Promise<void> {
+  schemaChecked ??= (async () => {
+    const sql = getSql();
+    const rows = await sql`
+      SELECT table_name || '.' || column_name AS col
+      FROM information_schema.columns
+      WHERE table_schema = 'public'
+        AND table_name IN ('projects', 'project_emergency_contacts')
+    `;
+    const have = new Set(rows.map((r) => String(r.col)));
+    const missing = SUBMISSION_COLUMNS.filter((c) => !have.has(c));
+    if (missing.length) {
+      throw new Error(
+        `Submissions are not set up yet (missing ${missing.join(", ")}). Apply client/db/projects.sql.`
+      );
+    }
+  })().catch((error) => {
+    schemaChecked = null; // retry on the next submission
+    throw error;
+  });
+  return schemaChecked;
+}
 
 function optionalText(formData: FormData, key: string) {
   const value = formData.get(key);
@@ -55,70 +99,7 @@ export async function submitProject(formData: FormData) {
 
   const sql = getSql();
 
-  await sql`
-    CREATE EXTENSION IF NOT EXISTS pgcrypto
-  `;
-
-  await sql`
-    CREATE TABLE IF NOT EXISTS projects (
-      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-      project_name text NOT NULL,
-      tracks text[] NOT NULL DEFAULT ARRAY[]::text[],
-      submitter_name text,
-      submitter_email text,
-      members text[] NOT NULL DEFAULT ARRAY[]::text[],
-      submitted_at timestamptz,
-      created_at timestamptz NOT NULL DEFAULT now(),
-      updated_at timestamptz NOT NULL DEFAULT now(),
-      elevator_pitch text,
-      full_description text,
-      built_with text,
-      git_repo text,
-      live_post_demo text,
-      youtube_demo text,
-      challenges_faced text,
-      lessons_learned text,
-      next_steps text
-    )
-  `;
-
-  await sql`
-    ALTER TABLE projects
-      ADD COLUMN IF NOT EXISTS id uuid DEFAULT gen_random_uuid(),
-      ADD COLUMN IF NOT EXISTS project_name text,
-      ADD COLUMN IF NOT EXISTS tracks text[] NOT NULL DEFAULT ARRAY[]::text[],
-      ADD COLUMN IF NOT EXISTS submitter_name text,
-      ADD COLUMN IF NOT EXISTS submitter_email text,
-      ADD COLUMN IF NOT EXISTS members text[] NOT NULL DEFAULT ARRAY[]::text[],
-      ADD COLUMN IF NOT EXISTS submitted_at timestamptz,
-      ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
-      ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now(),
-      ADD COLUMN IF NOT EXISTS elevator_pitch text,
-      ADD COLUMN IF NOT EXISTS full_description text,
-      ADD COLUMN IF NOT EXISTS built_with text,
-      ADD COLUMN IF NOT EXISTS git_repo text,
-      ADD COLUMN IF NOT EXISTS live_post_demo text,
-      ADD COLUMN IF NOT EXISTS youtube_demo text,
-      ADD COLUMN IF NOT EXISTS challenges_faced text,
-      ADD COLUMN IF NOT EXISTS lessons_learned text,
-      ADD COLUMN IF NOT EXISTS next_steps text
-  `;
-
-  await sql`
-    CREATE UNIQUE INDEX IF NOT EXISTS projects_id_unique_idx
-      ON projects (id)
-  `;
-
-  await sql`
-    CREATE TABLE IF NOT EXISTS project_emergency_contacts (
-      project_id uuid PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
-      contact_name text NOT NULL,
-      contact_phone text NOT NULL,
-      relationship text NOT NULL,
-      created_at timestamptz NOT NULL DEFAULT now(),
-      updated_at timestamptz NOT NULL DEFAULT now()
-    )
-  `;
+  await ensureSubmissionSchema();
 
   await sql`
     WITH inserted_project AS (
@@ -172,5 +153,7 @@ export async function submitProject(formData: FormData) {
     FROM inserted_project
   `;
 
+  // Show the new project right away on this instance's cached project list.
+  invalidate(CACHE_KEYS.hackerProjects, CACHE_KEYS.projectRows);
   redirect("/hacker/projects");
 }

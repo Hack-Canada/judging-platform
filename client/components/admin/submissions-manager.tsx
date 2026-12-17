@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Search, Pencil, Trash2, Loader2, Users } from "lucide-react";
+import { Search, Pencil, Trash2, Loader2, Users, MapPin } from "lucide-react";
 import type { Project } from "@/lib/queries";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -44,6 +44,9 @@ type EditState = {
   submitter_name: string;
   submitter_email: string;
   members: string; // newline-separated in the form
+  room: string;
+  /** Room when the dialog opened; room is only sent if it changed. */
+  originalRoom: string;
 };
 
 function toEditState(p: Project): EditState {
@@ -54,6 +57,8 @@ function toEditState(p: Project): EditState {
     submitter_name: p.submitter_name ?? "",
     submitter_email: p.submitter_email ?? "",
     members: p.members.join("\n"),
+    room: p.room ?? "",
+    originalRoom: p.room ?? "",
   };
 }
 
@@ -75,7 +80,8 @@ export function SubmissionsManager({ initialProjects }: { initialProjects: Proje
         p.tracks.some((t) => t.toLowerCase().includes(q)) ||
         (p.submitter_name ?? "").toLowerCase().includes(q) ||
         (p.submitter_email ?? "").toLowerCase().includes(q) ||
-        p.members.some((m) => m.toLowerCase().includes(q))
+        p.members.some((m) => m.toLowerCase().includes(q)) ||
+        (p.room ?? "").toLowerCase().includes(q)
     );
   }, [projects, query]);
 
@@ -96,10 +102,16 @@ export function SubmissionsManager({ initialProjects }: { initialProjects: Proje
           submitter_name: editing.submitter_name,
           submitter_email: editing.submitter_email,
           members: editing.members,
+          ...(editing.room.trim() !== editing.originalRoom.trim()
+            ? { room: editing.room }
+            : {}),
         }),
       });
       const data = await res.json();
-      if (!res.ok || !data.ok) throw new Error(data.error ?? "Update failed");
+      if (!res.ok || !data.ok) {
+        router.refresh();
+        throw new Error(data.error ?? "Update failed");
+      }
       setProjects((prev) => prev.map((p) => (p.id === data.project.id ? data.project : p)));
       setEditing(null);
       toast.success("Submission updated");
@@ -134,7 +146,7 @@ export function SubmissionsManager({ initialProjects }: { initialProjects: Proje
       <div className="relative max-w-md">
         <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
-          placeholder="Search projects, tracks, submitters, members…"
+          placeholder="Search projects, tracks, rooms, submitters, members…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           className="pl-8"
@@ -195,7 +207,11 @@ export function SubmissionsManager({ initialProjects }: { initialProjects: Proje
                   +{p.tracks.length - 3}
                 </Badge>
               )}
-              <span className="ml-auto inline-flex items-center gap-1 text-xs tabular-nums text-muted-foreground">
+              <span className="ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground">
+                <MapPin className="size-3.5" />
+                {p.room ?? "No room"}
+              </span>
+              <span className="inline-flex items-center gap-1 text-xs tabular-nums text-muted-foreground">
                 <Users className="size-3.5" />
                 {p.members.length}
               </span>
@@ -216,6 +232,7 @@ export function SubmissionsManager({ initialProjects }: { initialProjects: Proje
             <TableRow>
               <TableHead>Project</TableHead>
               <TableHead>Tracks</TableHead>
+              <TableHead>Room</TableHead>
               <TableHead>Submitter</TableHead>
               <TableHead className="w-20 text-center">Team</TableHead>
               <TableHead className="w-24 text-right">Actions</TableHead>
@@ -238,6 +255,9 @@ export function SubmissionsManager({ initialProjects }: { initialProjects: Proje
                       </Badge>
                     )}
                   </div>
+                </TableCell>
+                <TableCell className="text-sm">
+                  {p.room ?? <span className="text-muted-foreground">—</span>}
                 </TableCell>
                 <TableCell className="text-sm">
                   <div className="font-medium">{p.submitter_name ?? "—"}</div>
@@ -275,7 +295,7 @@ export function SubmissionsManager({ initialProjects }: { initialProjects: Proje
             ))}
             {filtered.length === 0 && (
               <TableRow>
-                <TableCell colSpan={5} className="py-10 text-center text-muted-foreground">
+                <TableCell colSpan={6} className="py-10 text-center text-muted-foreground">
                   No submissions match “{query}”.
                 </TableCell>
               </TableRow>
@@ -312,6 +332,19 @@ export function SubmissionsManager({ initialProjects }: { initialProjects: Proje
                   placeholder="Comma-separated"
                 />
                 <p className="text-xs text-muted-foreground">Separate multiple tracks with commas.</p>
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="room">Room</Label>
+                <Input
+                  id="room"
+                  value={editing.room}
+                  onChange={(e) => setEditing({ ...editing, room: e.target.value })}
+                  placeholder="e.g. Room 101, Table 12"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Where judges find this project. Shown on the judge desk and sponsor pick list. Leave
+                  blank to unassign.
+                </p>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="grid gap-1.5">
