@@ -29,7 +29,7 @@ Sponsors don't judge every project in their track. Instead:
 4. Once picks are final, **Start judging** opens this desk as
    `/judging?code=sponsor-<company>&stream=<track>&projects=<picked ids>`.
 
-Data: `sponsors.track`, `sponsors.picks_locked_at`, `sponsor_project_picks` (migration `0001_sponsor_track_picks`); `sponsors.max_picks`, `sponsors.extra_minutes` (migration `0002_sponsor_overrides`); window config in `judging_event_config` key `sponsor_selection`. Rooms come from `projects.room`, set in **Admin → Submissions**.
+Data: `sponsors.track`, `sponsors.picks_locked_at`, `sponsor_project_picks` (migration `0002_sponsor_track_picks`); `sponsors.max_picks`, `sponsors.extra_minutes` (migration `0003_sponsor_overrides`); window config in `judging_event_config` key `sponsor_selection`. Rooms come from `projects.room`, set in **Admin → Submissions**.
 
 ## Flow
 
