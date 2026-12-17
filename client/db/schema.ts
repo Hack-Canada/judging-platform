@@ -1,4 +1,13 @@
-import { pgEnum, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import {
+  integer,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from "drizzle-orm/pg-core";
 
 export const eventStatusEnum = pgEnum("event_status", [
   "upcoming",
@@ -49,6 +58,15 @@ export const sponsors = pgTable("sponsors", {
   companyName: text("company_name").notNull(),
   contactName: text("contact_name").notNull(),
   contactEmail: text("contact_email").notNull().unique(),
+  // The judging track this sponsor runs (matches a value in projects.tracks).
+  // Null means the sponsor isn't judging.
+  track: text("track"),
+  // Set when the sponsor locks in their project picks; organizers can clear it.
+  picksLockedAt: timestamp("picks_locked_at", { withTimezone: true }),
+  // Per-sponsor overrides set by organizers: their own pick limit (null = use
+  // the global one) and extra minutes on top of the shared selection window.
+  maxPicks: integer("max_picks"),
+  extraMinutes: integer("extra_minutes").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -90,4 +108,21 @@ export const sponsorAssignments = pgTable(
       .defaultNow(),
   },
   (t) => [unique().on(t.scheduleId, t.sponsorId)]
+);
+
+// Projects a sponsor chose to judge during the selection window. project_id
+// points at the raw-SQL `projects` table (db/projects.sql), which drizzle
+// doesn't manage, so there's no FK on it.
+export const sponsorProjectPicks = pgTable(
+  "sponsor_project_picks",
+  {
+    sponsorId: uuid("sponsor_id")
+      .notNull()
+      .references(() => sponsors.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.sponsorId, t.projectId] })]
 );

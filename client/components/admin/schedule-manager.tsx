@@ -252,7 +252,7 @@ export function ScheduleManager({
   projects: ProjectOption[];
 }) {
   const { slots, setSlots, refresh, setPaused, lastSync } =
-    useLiveSchedule(initialSlots);
+    useLiveSchedule(initialSlots, { fresh: true });
   const [query, setQuery] = useState("");
   const [customDelay, setCustomDelay] = useState(10);
   const [busy, setBusy] = useState(false);

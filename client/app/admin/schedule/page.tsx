@@ -7,6 +7,9 @@ import {
 import { ScheduleManager } from "@/components/admin/schedule-manager";
 import { AdminPageHeading } from "@/components/admin/page-heading";
 
+// Admin data must be live; without this the page is prerendered at build time
+// and edits look reverted after a reload in production.
+export const dynamic = "force-dynamic";
 export const metadata = { title: "Admin · Schedule" };
 
 export default async function SchedulePage() {

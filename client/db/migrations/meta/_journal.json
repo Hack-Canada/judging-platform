@@ -8,6 +8,20 @@
       "when": 1783912213137,
       "tag": "0000_yummy_secret_warriors",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797465709518,
+      "tag": "0001_sponsor_track_picks",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797484380553,
+      "tag": "0002_sponsor_overrides",
+      "breakpoints": true
     }
   ]
 }

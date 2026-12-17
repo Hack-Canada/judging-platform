@@ -1,4 +1,9 @@
-import { updateProject, deleteProject, type ProjectUpdate } from "@/lib/queries";
+import {
+  updateProject,
+  updateProjectRoom,
+  deleteProject,
+  type ProjectUpdate,
+} from "@/lib/queries";
 
 // Admin submission mutations. Reads happen server-side in the page; these
 // handlers back the edit dialog and delete action on /admin/submissions.
@@ -50,6 +55,28 @@ export async function PATCH(
     if (!updated) {
       return Response.json({ ok: false, error: "Submission not found." }, { status: 404 });
     }
+
+    // Room is only sent when it changed, so edits work before the column exists.
+    if ("room" in body) {
+      const room = toNullableString(body.room);
+      try {
+        await updateProjectRoom(id, room);
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : String(error);
+        const missing = /column "room"/i.test(detail);
+        return Response.json(
+          {
+            ok: false,
+            error: missing
+              ? "Saved everything except the room: the projects.room column doesn't exist yet (run db/projects.sql)."
+              : `Saved everything except the room: ${detail}`,
+          },
+          { status: 500 }
+        );
+      }
+      updated.room = room;
+    }
+
     return Response.json({ ok: true, project: updated });
   } catch (error) {
     return Response.json(
