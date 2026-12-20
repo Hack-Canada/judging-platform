@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, CalendarClock, FileText, Handshake, Home } from "lucide-react";
+import { BarChart3, CalendarClock, FileText, Handshake, Home, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const links = [
@@ -10,6 +10,7 @@ const links = [
   { href: "/admin/schedule", label: "Schedule", icon: CalendarClock },
   { href: "/admin/submissions", label: "Submissions", icon: FileText },
   { href: "/admin/sponsors", label: "Sponsors", icon: Handshake },
+  { href: "/admin/volunteers", label: "Volunteers", icon: Users },
 ] as const;
 
 export function AdminNav() {

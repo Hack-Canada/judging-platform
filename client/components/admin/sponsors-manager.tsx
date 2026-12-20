@@ -35,6 +35,8 @@ import {
   type SponsorStatus,
 } from "@/lib/sponsor/selection";
 import type { AdminSponsorRow } from "@/lib/sponsor/store";
+import { AddPersonDialog } from "@/components/admin/add-person-dialog";
+import { DeletePersonButton } from "@/components/admin/delete-person-button";
 import { cn } from "@/lib/utils";
 
 const REFRESH_MS = 15_000;
@@ -127,17 +129,48 @@ export function SponsorsManager({
     );
   }
 
+  const addSponsor = (
+    <AddPersonDialog
+      noun="sponsor"
+      endpoint="/api/admin/sponsors"
+      description="Add a sponsor by hand. You can give them a judging track now or later."
+      successMessage={(v) => `Added ${v.companyName}`}
+      fields={[
+        { name: "companyName", label: "Company", placeholder: "Northwind Labs", autoComplete: "organization" },
+        { name: "contactName", label: "Contact name", placeholder: "Alexa Reyes", autoComplete: "name" },
+        { name: "contactEmail", label: "Contact email", type: "email", placeholder: "alexa@northwind.com", autoComplete: "email" },
+        {
+          name: "track",
+          label: "Judging track (optional)",
+          options: [
+            { value: "", label: "No track (not judging)" },
+            ...tracks.map((t) => ({
+              value: t.track,
+              label: `${t.track} (${t.count} ${t.count === 1 ? "project" : "projects"})`,
+            })),
+          ],
+        },
+      ]}
+    />
+  );
+
   if (sponsors.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed py-10 text-center text-sm text-muted-foreground">
-        No sponsors yet. Add rows to the <code className="text-xs">sponsors</code> table to get
-        started.
+      <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed py-10 text-center text-sm text-muted-foreground">
+        No sponsors yet. Add one to get started.
+        {addSponsor}
       </div>
     );
   }
 
   return (
     <div className="space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">
+          {sponsors.length} {sponsors.length === 1 ? "sponsor" : "sponsors"}
+        </p>
+        {addSponsor}
+      </div>
       <ul className="grid gap-3">
         {sponsors.map((sponsor) => {
           // Each sponsor's own limit and deadline (organizer overrides applied).
@@ -233,6 +266,11 @@ export function SponsorsManager({
                     Unlock
                   </Button>
                 ) : null}
+                <DeletePersonButton
+                  endpoint={`/api/admin/sponsors/${sponsor.id}`}
+                  name={sponsor.companyName}
+                  consequence="their project picks and booth assignments"
+                />
               </div>
               </div>
 

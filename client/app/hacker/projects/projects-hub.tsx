@@ -39,6 +39,8 @@ type ProjectsHubProps = {
   projects: Project[];
   scheduleSlots: ProjectScheduleSlot[];
   errorMessage: string | null;
+  /** Organizer toggle: hide the submit button when submissions are hidden. */
+  submissionsOpen?: boolean;
 };
 
 type ActiveView = "projects" | "rooms";
@@ -168,6 +170,7 @@ export function ProjectsHub({
   projects,
   scheduleSlots,
   errorMessage,
+  submissionsOpen = true,
 }: ProjectsHubProps) {
   const [activeView, setActiveView] = useState<ActiveView>("projects");
   const [query, setQuery] = useState("");
@@ -361,6 +364,7 @@ export function ProjectsHub({
                 </div>
               </div>
 
+{submissionsOpen ? (
               <Button
                 asChild
                 className="h-11 w-fit rounded-full bg-[var(--brand-secondary)] px-5 [font-family:var(--font-figtree)] text-sm font-bold text-white shadow-none transition-transform hover:-translate-y-0.5 hover:bg-[var(--brand-secondary)]"
@@ -370,6 +374,7 @@ export function ProjectsHub({
                   Submit your project
                 </Link>
               </Button>
+              ) : null}
             </div>
           </header>
 

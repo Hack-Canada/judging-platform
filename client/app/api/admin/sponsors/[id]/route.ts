@@ -1,5 +1,6 @@
 import { normalizeOverrides } from "@/lib/sponsor/selection";
 import {
+  deleteSponsor,
   getTrackOptions,
   setSponsorOverrides,
   setSponsorTrack,
@@ -59,6 +60,24 @@ export async function PATCH(
       { ok: false, error: "Provide { track }, { unlock: true }, or { maxPicks / extraMinutes }." },
       { status: 400 }
     );
+  } catch (error) {
+    return Response.json(
+      { ok: false, error: error instanceof Error ? error.message : String(error) },
+      { status: 500 }
+    );
+  }
+}
+
+/** Organizer removes a sponsor; their picks and schedule assignments cascade. */
+export async function DELETE(
+  _request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { id } = await params;
+  try {
+    const ok = await deleteSponsor(id);
+    if (!ok) return Response.json({ ok: false, error: "Sponsor not found." }, { status: 404 });
+    return Response.json({ ok: true });
   } catch (error) {
     return Response.json(
       { ok: false, error: error instanceof Error ? error.message : String(error) },

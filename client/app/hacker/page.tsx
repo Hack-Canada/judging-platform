@@ -18,6 +18,7 @@ import {
 
 import beaverPortrait from "./assets/IMG_0121 1.png";
 import { StickerDock } from "./StickerShelf";
+import { getHackerPortalSettingsSafe } from "@/lib/portal-settings";
 
 type ImportantLink = {
   label: string;
@@ -78,7 +79,12 @@ const frequentlyAskedQuestions = [
   },
 ] as const;
 
-export default function HackerPage() {
+export default async function HackerPage() {
+  const { submissionsOpen } = await getHackerPortalSettingsSafe();
+  const links = submissionsOpen
+    ? importantLinks
+    : importantLinks.filter((link) => link.href !== "/hacker/submission");
+
   return (
     <main className="h-full w-full overflow-y-auto overscroll-none bg-transparent text-[var(--text-body)]">
       <div
@@ -115,12 +121,14 @@ export default function HackerPage() {
                   View schedule
                   <ArrowUpRight className="size-4" aria-hidden="true" />
                 </Link>
-                <Link
-                  href="/hacker/submission"
-                  className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[color:var(--brand-secondary)]/16 bg-white/65 px-5 py-2.5 text-sm font-semibold text-[var(--brand-secondary)] shadow-[0_4px_12px_rgba(15,42,67,0.06)] transition-[transform,box-shadow,background-color] hover:-translate-y-1 hover:bg-white hover:shadow-[0_10px_20px_rgba(15,42,67,0.12)] active:translate-y-0 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-primary)]"
-                >
-                  Submit project
-                </Link>
+                {submissionsOpen ? (
+                  <Link
+                    href="/hacker/submission"
+                    className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[color:var(--brand-secondary)]/16 bg-white/65 px-5 py-2.5 text-sm font-semibold text-[var(--brand-secondary)] shadow-[0_4px_12px_rgba(15,42,67,0.06)] transition-[transform,box-shadow,background-color] hover:-translate-y-1 hover:bg-white hover:shadow-[0_10px_20px_rgba(15,42,67,0.12)] active:translate-y-0 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-primary)]"
+                  >
+                    Submit project
+                  </Link>
+                ) : null}
               </div>
             </div>
 
@@ -165,7 +173,7 @@ export default function HackerPage() {
               Important links
             </h2>
             <div className="mt-5 flex-1 divide-y divide-[var(--bg-gray)]">
-              {importantLinks.map(
+              {links.map(
                 ({ label, description, href, icon: Icon, external }) => (
                   <Link
                     key={label}

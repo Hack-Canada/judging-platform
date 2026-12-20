@@ -21,13 +21,17 @@ const sidebarLinks: PortalLink[] = [
   { label: "Projects", href: "/hacker/projects", icon: FolderKanban },
 ];
 
-export function SideBar() {
+export function SideBar({ showSubmission = true }: { showSubmission?: boolean }) {
+  const links = showSubmission
+    ? sidebarLinks
+    : sidebarLinks.filter((link) => link.href !== "/hacker/submission");
+
   return (
     <PortalSidebar
       homeHref="/hacker"
       portalName="Hacker portal"
       tagline="Navigate your hacking weekend."
-      links={sidebarLinks}
+      links={links}
     />
   );
 }

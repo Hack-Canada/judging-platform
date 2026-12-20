@@ -4,6 +4,7 @@ import { ensureJudgingTables } from "@/lib/judging/db-setup";
 import { loadProjectRows } from "@/lib/judging/get-data";
 import type { JudgingProject } from "@/lib/judging/types";
 import { DEMO_SPONSOR_EMAIL } from "@/db/queries";
+import type { NewSponsorInput } from "@/lib/people/validate";
 import {
   effectiveConfig,
   normalizeSelectionConfig,
@@ -247,5 +248,24 @@ export async function setSponsorOverrides(
     WHERE id::text = ${sponsorId}
     RETURNING id
   `;
+  return rows.length > 0;
+}
+
+/** Insert a sponsor added by an organizer; null when that email is already taken. */
+export async function createSponsor(input: NewSponsorInput): Promise<string | null> {
+  const sql = getSql();
+  const rows = await sql`
+    INSERT INTO sponsors (company_name, contact_name, contact_email, track)
+    SELECT ${input.companyName}, ${input.contactName}, ${input.contactEmail}, ${input.track}
+    WHERE NOT EXISTS (SELECT 1 FROM sponsors WHERE lower(contact_email) = ${input.contactEmail})
+    RETURNING id
+  `;
+  return rows[0] ? String(rows[0].id) : null;
+}
+
+/** Remove a sponsor; their picks and schedule assignments cascade. */
+export async function deleteSponsor(sponsorId: string): Promise<boolean> {
+  const sql = getSql();
+  const rows = await sql`DELETE FROM sponsors WHERE id::text = ${sponsorId} RETURNING id`;
   return rows.length > 0;
 }
