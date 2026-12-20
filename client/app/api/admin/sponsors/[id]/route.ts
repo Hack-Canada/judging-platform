@@ -38,7 +38,7 @@ export async function PATCH(
         const known = await getTrackOptions();
         if (!known.some((t) => t.track === track)) {
           return Response.json(
-            { ok: false, error: `No submissions use the track “${track}”.` },
+            { ok: false, error: `“${track}” isn't in the track list. Add it under Tracks first.` },
             { status: 400 }
           );
         }

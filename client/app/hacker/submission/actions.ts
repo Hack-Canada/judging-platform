@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { getSql } from "@/lib/db";
 import { getHackerPortalSettingsSafe } from "@/lib/portal-settings";
 import { CACHE_KEYS, invalidate } from "@/lib/server-cache";
+import { normalizeUrl } from "@/lib/submission/urls";
+import { getOrganizerTracksSafe, pickAllowedTracks } from "@/lib/tracks";
 
 // The submission tables used to be created/altered on every submit. ALTER TABLE
 // takes an exclusive lock on `projects`, so during a submission rush every
@@ -57,6 +59,17 @@ function optionalText(formData: FormData, key: string) {
   return trimmed || null;
 }
 
+/** Accepts links with or without https:// and stores them with it. */
+function optionalUrl(formData: FormData, key: string, label: string) {
+  const value = optionalText(formData, key);
+  if (!value) return null;
+  const url = normalizeUrl(value);
+  if (!url) {
+    throw new Error(`${label} doesn't look like a link. Try something like github.com/team/project.`);
+  }
+  return url;
+}
+
 function requiredText(formData: FormData, key: string, label: string) {
   const value = optionalText(formData, key);
   if (!value) {
@@ -81,9 +94,12 @@ export async function submitProject(formData: FormData) {
   const elevatorPitch = optionalText(formData, "tagline");
   const teamMembers = requiredText(formData, "teamMembers", "Team members");
   const builtWith = requiredText(formData, "builtWith", "Tech stack");
-  const gitRepo = requiredText(formData, "githubLink", "GitHub URL");
-  const youtubeDemo = optionalText(formData, "youtubeLink");
-  const livePostDemo = optionalText(formData, "demoLink");
+  requiredText(formData, "githubLink", "GitHub URL");
+  const gitRepo = optionalUrl(formData, "githubLink", "GitHub URL");
+  const youtubeDemo = optionalUrl(formData, "youtubeLink", "YouTube demo");
+  const livePostDemo = optionalUrl(formData, "demoLink", "Live demo");
+  // Only tracks the organizers listed; anything else is dropped.
+  const tracks = pickAllowedTracks(formData.getAll("tracks"), await getOrganizerTracksSafe());
   const emergencyContactName = requiredText(
     formData,
     "emergencyContactName",
@@ -126,7 +142,7 @@ export async function submitProject(formData: FormData) {
       )
       VALUES (
         ${projectName},
-        ARRAY[]::text[],
+        ${tracks}::text[],
         ARRAY(
           SELECT trim(member)
           FROM regexp_split_to_table(${teamMembers}, E'[\\n,;]+') AS member

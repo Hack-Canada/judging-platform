@@ -1,15 +1,19 @@
 import Link from "next/link";
 
 import { getHackerPortalSettingsSafe } from "@/lib/portal-settings";
+import { getOrganizerTracksSafe } from "@/lib/tracks";
 
 import { SubmissionWizard } from "./SubmissionWizard";
 
 export const dynamic = "force-dynamic";
 
 export default async function SubmissionPage() {
-  const { submissionsOpen } = await getHackerPortalSettingsSafe();
+  const [{ submissionsOpen }, trackOptions] = await Promise.all([
+    getHackerPortalSettingsSafe(),
+    getOrganizerTracksSafe(),
+  ]);
   if (!submissionsOpen) return <SubmissionsClosed />;
-  return <SubmissionWizard />;
+  return <SubmissionWizard trackOptions={trackOptions} />;
 }
 
 function SubmissionsClosed() {

@@ -9,6 +9,7 @@ import {
 } from "@/lib/queries";
 import { TrackChart, TimelineChart, TeamSizeChart } from "@/components/admin/charts";
 import { AdminPageHeading } from "@/components/admin/page-heading";
+import { LiveRefresh } from "@/components/admin/live-refresh";
 
 // Admin data must be live; without this the page is prerendered at build time
 // and edits look reverted after a reload in production.
@@ -50,10 +51,13 @@ export default async function StatsPage() {
 
   return (
     <div className="space-y-6">
-      <AdminPageHeading
-        title="Submission stats"
-        description="Live from the submissions database."
-      />
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <AdminPageHeading
+          title="Submission stats"
+          description="Live from the submissions database. Updates every few seconds."
+        />
+        <LiveRefresh intervalMs={5_000} />
+      </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Projects" value={stats.totalProjects} icon={FolderGit2} />

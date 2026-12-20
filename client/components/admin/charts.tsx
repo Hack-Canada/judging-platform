@@ -22,6 +22,17 @@ const CHART_COLORS = [
   "var(--chart-5)",
 ];
 
+function EmptyChart({ height, message = "No submissions yet" }: { height: number; message?: string }) {
+  return (
+    <div
+      className="grid place-items-center rounded-xl border border-dashed text-sm text-muted-foreground"
+      style={{ height }}
+    >
+      {message}
+    </div>
+  );
+}
+
 const tooltipStyle = {
   background: "var(--popover)",
   border: "1px solid var(--border)",
@@ -33,6 +44,7 @@ const tooltipStyle = {
 export function TrackChart({ data }: { data: TrackCount[] }) {
   // Show the top tracks so labels stay legible.
   const top = data.slice(0, 12);
+  if (top.length === 0) return <EmptyChart height={240} message="No tracks entered yet" />;
   return (
     <ResponsiveContainer width="100%" height={Math.max(240, top.length * 34)}>
       <BarChart
@@ -62,6 +74,7 @@ export function TrackChart({ data }: { data: TrackCount[] }) {
 }
 
 export function TimelineChart({ data }: { data: SubmissionBucket[] }) {
+  if (data.length === 0) return <EmptyChart height={280} />;
   const fmt = (iso: string) =>
     new Date(iso).toLocaleString(undefined, {
       month: "short",
@@ -104,6 +117,7 @@ export function TimelineChart({ data }: { data: SubmissionBucket[] }) {
 }
 
 export function TeamSizeChart({ data }: { data: TeamSizeCount[] }) {
+  if (data.length === 0) return <EmptyChart height={240} />;
   return (
     <ResponsiveContainer width="100%" height={240}>
       <BarChart data={data} margin={{ left: 8, right: 24, top: 8, bottom: 4 }}>
