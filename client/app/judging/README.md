@@ -18,6 +18,19 @@ Share one private URL per judge and stream:
 
 Example: `/judging?code=J42&stream=google-build-with-ai-track&projects=abc,def`
 
+## Sponsor judging (`/sponsor/judging`)
+
+Sponsors don't judge every project in their track. Instead:
+
+1. An organizer assigns each sponsor a track and opens the selection window from **Admin → Sponsors** (default 60 min, 10 picks).
+2. Each sponsor sees the projects in their track and picks up to N. The window, track, limit and lock are enforced by `POST /api/sponsor/picks`.
+3. The sponsor can **lock in** early (`POST /api/sponsor/picks/lock`); otherwise picks lock when the window closes. Organizers can **Unlock** a sponsor from Admin → Sponsors. Changing a sponsor's track clears their picks.
+   Per sponsor, organizers can also set a **pick limit** (overrides the global one), give **extra time** (+5/+10/+15 min, moves only that sponsor's deadline), and **Manage picks** — add/remove projects for them even after the window closes or they've locked in (track and limit still apply).
+4. Once picks are final, **Start judging** opens this desk as
+   `/judging?code=sponsor-<company>&stream=<track>&projects=<picked ids>`.
+
+Data: `sponsors.track`, `sponsors.picks_locked_at`, `sponsor_project_picks` (migration `0002_sponsor_track_picks`); `sponsors.max_picks`, `sponsors.extra_minutes` (migration `0003_sponsor_overrides`); window config in `judging_event_config` key `sponsor_selection`. Rooms come from `projects.room`, set in **Admin → Submissions**.
+
 ## Flow
 
 1. Open link → current project + project list (search, To judge / Done / All)
@@ -52,6 +65,22 @@ Schedule offset also lives in `judging_event_config` key `schedule`. Organizers 
 | `/api/judgments` | POST | Upsert marks / notes |
 | `/api/judging-config` | GET | Schedule offset + server clock |
 | `/api/judging-config` | PATCH | Organizer sets schedule offset (`scheduleOffsetMinutes` or `addMinutes`) |
+| `/api/sponsor/picks` | GET / POST | Sponsor selection window + picks; pick/unpick a project |
+| `/api/sponsor/picks/lock` | POST | Sponsor locks in their picks early |
+| `/api/admin/sponsor-selection` | GET / PATCH | Organizer opens/resets the window, sets max picks and duration |
+| `/api/admin/sponsors` | GET | Sponsors with track, pick count and lock state |
+| `/api/admin/sponsors/[id]` | PATCH | Set a sponsor's track (`{ track }`), unlock (`{ unlock: true }`), or overrides (`{ maxPicks: n \| null, extraMinutes: n }`) |
+| `/api/admin/sponsors/[id]/picks` | GET / POST | Organizer views / adds / removes a sponsor's picks (ignores window and lock) |
+
+## Load and caching
+
+Built to hold ~1,000 concurrent users (`npm run load:test`, see `scripts/load-test.mjs`):
+
+- Hot reads go through `lib/server-cache.ts` (per-instance memo + in-flight dedupe + serve-stale-on-error): schedule and judging offset 2s, project lists 10s, schema discovery 60s. Writes on the same instance invalidate; other instances converge within the TTL.
+- `GET /api/schedule` also sends `s-maxage=2, stale-while-revalidate=5`; admin views poll `?fresh=1` (no cache).
+- Pollers (`hooks/use-live-schedule.ts`) add ±20% jitter and back off to 60s on errors.
+- No DDL on request paths: `ensureJudgingTables` does one catalog check per instance; submission schema lives in `db/projects.sql`.
+- Load tests write judgments with `judge_id` `loadtest-*`; remove them with `npm run load:test -- --cleanup`.
 
 ## Key files
 

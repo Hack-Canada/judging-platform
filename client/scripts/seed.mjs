@@ -19,11 +19,14 @@ const sponsors = [
     companyName: "Northwind Labs",
     contactName: "Alexa Reyes",
     contactEmail: "alexa.reyes@northwindlabs.com",
+    // Must match a value in projects.tracks (see data/final_clean_with_general.csv).
+    track: "Google - Build with AI Track",
   },
   {
     companyName: "Bluepeak Systems",
     contactName: "Owen Tran",
     contactEmail: "owen.tran@bluepeaksystems.com",
+    track: "Cloudinary Challenge",
   },
 ];
 
@@ -203,8 +206,8 @@ async function main() {
   const sponsorIds = {};
   for (const sponsor of sponsors) {
     const [row] = await sql`
-      insert into sponsors (company_name, contact_name, contact_email)
-      values (${sponsor.companyName}, ${sponsor.contactName}, ${sponsor.contactEmail})
+      insert into sponsors (company_name, contact_name, contact_email, track)
+      values (${sponsor.companyName}, ${sponsor.contactName}, ${sponsor.contactEmail}, ${sponsor.track})
       returning id
     `;
     sponsorIds[sponsor.companyName] = row.id;
