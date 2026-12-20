@@ -1,5 +1,7 @@
 import { getProjectScheduleSlots, getProjects } from "@/lib/projects";
 
+import { getHackerPortalSettingsSafe } from "@/lib/portal-settings";
+
 import { ProjectsHub } from "./projects-hub";
 
 export const dynamic = "force-dynamic";
@@ -16,8 +18,11 @@ export default async function ProjectsPage() {
     errorMessage = error instanceof Error ? error.message : String(error);
   }
 
+  const { submissionsOpen } = await getHackerPortalSettingsSafe();
+
   return (
     <ProjectsHub
+      submissionsOpen={submissionsOpen}
       projects={result?.projects ?? []}
       scheduleSlots={scheduleSlots}
       errorMessage={errorMessage}

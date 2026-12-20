@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 
 import { getSql } from "@/lib/db";
+import { getHackerPortalSettingsSafe } from "@/lib/portal-settings";
 import { CACHE_KEYS, invalidate } from "@/lib/server-cache";
 
 // The submission tables used to be created/altered on every submit. ALTER TABLE
@@ -66,6 +67,11 @@ function requiredText(formData: FormData, key: string, label: string) {
 }
 
 export async function submitProject(formData: FormData) {
+  const { submissionsOpen } = await getHackerPortalSettingsSafe();
+  if (!submissionsOpen) {
+    throw new Error("Submissions are closed right now.");
+  }
+
   const projectName = requiredText(formData, "projectName", "Project title");
   const fullDescription = requiredText(
     formData,
