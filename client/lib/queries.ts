@@ -1,4 +1,9 @@
 import { getSql } from "@/lib/db";
+import { CACHE_KEYS, invalidate } from "@/lib/server-cache";
+
+function invalidateProjectCaches() {
+  invalidate(CACHE_KEYS.projectRows, CACHE_KEYS.hackerProjects, CACHE_KEYS.projectScheduleSlots);
+}
 
 // Data access for the Admin portal. All queries read the `projects` table,
 // which holds the raw submissions (see db/schedule-schema.sql for the
@@ -12,6 +17,8 @@ export type Project = {
   submitter_email: string | null;
   members: string[];
   submitted_at: string | null;
+  /** Judging room/table; null until an admin assigns one. */
+  room: string | null;
 };
 
 export type SubmissionStats = {
@@ -91,10 +98,12 @@ export async function getSubmissionTimeline(): Promise<SubmissionBucket[]> {
 // to seed a draft schedule and to power project search.
 export async function getProjects(): Promise<Project[]> {
   const sql = getSql();
+  // room via to_jsonb so this still works before db/projects.sql adds the column.
   const rows = await sql`
     SELECT id, project_name, tracks, submitter_name,
-           submitter_email, members, submitted_at
-    FROM projects
+           submitter_email, members, submitted_at,
+           to_jsonb(p) ->> 'room' AS room
+    FROM projects p
     ORDER BY submitted_at ASC NULLS LAST, project_name ASC
   `;
   return rows as Project[];
@@ -125,13 +134,29 @@ export async function updateProject(
       updated_at      = now()
     WHERE id = ${id}
     RETURNING id, project_name, tracks, submitter_name,
-              submitter_email, members, submitted_at
+              submitter_email, members, submitted_at,
+              to_jsonb(projects) ->> 'room' AS room
   `;
+  invalidateProjectCaches();
   return (rows[0] as Project) ?? null;
+}
+
+// Separate from updateProject so ordinary edits keep working on databases
+// where the `room` column (db/projects.sql) hasn't been added yet.
+export async function updateProjectRoom(id: string, room: string | null): Promise<boolean> {
+  const sql = getSql();
+  const rows = await sql`
+    UPDATE projects SET room = ${room}, updated_at = now()
+    WHERE id = ${id}
+    RETURNING id
+  `;
+  invalidateProjectCaches();
+  return rows.length > 0;
 }
 
 export async function deleteProject(id: string): Promise<boolean> {
   const sql = getSql();
   const rows = await sql`DELETE FROM projects WHERE id = ${id} RETURNING id`;
+  invalidateProjectCaches();
   return rows.length > 0;
 }

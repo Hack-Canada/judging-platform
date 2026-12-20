@@ -14,7 +14,8 @@
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
     "db:seed": "node --env-file=.env.local scripts/seed.mjs",
-    "db:simulate": "node --env-file=.env.local scripts/simulate-submissions.mjs"
+    "db:simulate": "node --env-file=.env.local scripts/simulate-submissions.mjs",
+    "load:test": "node --env-file-if-exists=.env.local scripts/load-test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",

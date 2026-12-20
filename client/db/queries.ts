@@ -15,7 +15,7 @@ import type { Shift } from "@/app/volunteer/data/shifts";
 // Placeholders until real auth/sessions exist — these point at seeded rows
 // (see scripts/seed.mjs) and stand in for "the logged-in volunteer/sponsor."
 const DEMO_VOLUNTEER_EMAIL = "priya.nair@hackcanada.dev";
-const DEMO_SPONSOR_EMAIL = "alexa.reyes@northwindlabs.com";
+export const DEMO_SPONSOR_EMAIL = "alexa.reyes@northwindlabs.com";
 
 export type EventStatus = (typeof eventStatusEnum.enumValues)[number];
 
