@@ -1,25 +1,21 @@
 export function LoadingShell() {
   return (
-    <div
-      className="judging-shell flex min-h-dvh flex-col"
-      aria-busy="true"
-      aria-label="Loading judge desk"
-    >
-      <div className="border-b border-[var(--hc-border)] bg-[var(--hc-paper)] px-4 py-4 sm:px-10">
-        <div className="mx-auto flex w-full max-w-screen-2xl justify-between px-0 sm:px-8 lg:px-12">
-          <div className="h-10 w-32 animate-pulse rounded-[var(--hc-radius)] bg-[var(--hc-border)] sm:w-40" />
-          <div className="h-10 w-14 animate-pulse rounded-[var(--hc-radius)] bg-[var(--hc-border)] sm:w-16" />
+    <div className="flex min-h-dvh flex-col" aria-busy="true" aria-label="Loading judge desk">
+      <div className="border-b border-[color:var(--bg-gray-dark)]/60 bg-white px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-[1400px] items-center justify-between">
+          <div className="h-9 w-48 animate-pulse rounded-lg bg-[var(--bg-gray)]" />
+          <div className="h-7 w-20 animate-pulse rounded-full bg-[var(--bg-gray)]" />
         </div>
       </div>
-      <div className="j-hero flex-1">
-        <div className="j-hero-inner">
-          <div className="grid gap-6 sm:gap-8 md:grid-cols-2">
-            <div className="h-28 w-40 animate-pulse rounded-[var(--hc-radius)] bg-[rgb(255_255_255/0.12)] sm:h-32 sm:w-48" />
-            <div className="space-y-3 sm:space-y-4">
-              <div className="h-10 w-3/4 animate-pulse rounded-[var(--hc-radius)] bg-[rgb(255_255_255/0.12)] sm:h-12" />
-              <div className="h-5 w-1/2 animate-pulse rounded-[var(--hc-radius)] bg-[rgb(255_255_255/0.08)] sm:h-6" />
-            </div>
-          </div>
+      <div className="mx-auto grid w-full max-w-[1400px] flex-1 gap-5 p-4 sm:p-6 lg:grid-cols-[320px_1fr]">
+        <div className="hidden space-y-2 lg:block">
+          {Array.from({ length: 8 }, (_, i) => (
+            <div key={i} className="h-12 animate-pulse rounded-xl bg-[var(--bg-gray)]" />
+          ))}
+        </div>
+        <div className="space-y-4">
+          <div className="h-56 animate-pulse rounded-[1.5rem] bg-[var(--bg-gray)]" />
+          <div className="h-40 animate-pulse rounded-[1.5rem] bg-[var(--bg-gray)]" />
         </div>
       </div>
     </div>

@@ -330,13 +330,22 @@ function getMergedColumns(day: DaySchedule, rowIndex: number) {
   return mergedColumns;
 }
 
+// Lay the day's rows onto the 30-minute grid, trimmed to the span between the
+// day's first and last event (plus one trailing slot) so hackers don't scroll
+// through hours of empty rows before anything happens.
 function withFullTimeline(day: DaySchedule): DaySchedule {
   const rowsByTime = new Map(day.rows.map((row) => [row.time, row]));
+  const rows = fullTimelineRows.map((row) => rowsByTime.get(row.time) ?? row);
 
-  return {
-    ...day,
-    rows: fullTimelineRows.map((row) => rowsByTime.get(row.time) ?? row),
-  };
+  const eventIndexes = rows
+    .map((row, index) => (Object.keys(row.events).length > 0 ? index : -1))
+    .filter((index) => index >= 0);
+  if (eventIndexes.length === 0) return { ...day, rows };
+
+  const first = eventIndexes[0];
+  const last = Math.min(rows.length - 1, eventIndexes[eventIndexes.length - 1] + 1);
+
+  return { ...day, rows: rows.slice(first, last + 1) };
 }
 
 function EventBlock({
@@ -374,7 +383,7 @@ function DayScheduleView({ day }: { day: DaySchedule }) {
 
   return (
     <section className="w-full pb-5">
-      <h2 className="sticky left-0 mb-3 mt-1 [font-family:var(--font-figtree)] text-2xl font-bold text-[var(--brand-secondary)]">
+      <h2 className="sticky left-0 z-30 mb-3 mt-1 w-fit bg-[var(--bg-white)] pr-3 [font-family:var(--font-figtree)] text-2xl font-bold text-[var(--brand-secondary)]">
         {day.day}, {day.date}
       </h2>
 
@@ -388,7 +397,7 @@ function DayScheduleView({ day }: { day: DaySchedule }) {
                 gridTemplateColumns: "70px repeat(9, minmax(96px, 1fr))",
               }}
             >
-              <div className="pt-2 [font-family:var(--font-figtree)] text-xs font-medium text-[var(--text-secondary)]">
+              <div className="sticky left-0 z-30 bg-[var(--bg-white)] pt-2 shadow-[0_12px_0_0_var(--bg-white),8px_0_0_0_var(--bg-white),8px_12px_0_0_var(--bg-white)] [font-family:var(--font-figtree)] text-xs font-medium text-[var(--text-secondary)]">
                 {row.time}
               </div>
 
@@ -473,9 +482,12 @@ export default function SchedulePage() {
         </div>
 
         <section
-          className="hacker-card-enter overflow-x-auto rounded-[1.75rem] border border-[color:var(--bg-gray-dark)]/65 bg-[var(--bg-white)] p-3 shadow-[0_10px_24px_rgba(15,42,67,0.06)] sm:p-6"
+          className="hacker-card-enter rounded-[1.75rem] border border-[color:var(--bg-gray-dark)]/65 bg-[var(--bg-white)] p-3 shadow-[0_10px_24px_rgba(15,42,67,0.06)] sm:p-6"
           style={{ animationDelay: "160ms" }}
         >
+          {/* This box is the scroll container in both directions, so the
+              column header (top) and time column (left) can actually stick. */}
+          <div className="h-[min(75dvh,56rem)] overflow-auto overscroll-contain">
           <div className="min-w-[1000px]">
           <div className="sticky top-0 z-40 mb-4 border-b-2 border-[var(--bg-gray)] bg-white/95 py-3 backdrop-blur">
             <div
@@ -484,7 +496,7 @@ export default function SchedulePage() {
                 gridTemplateColumns: "70px repeat(9, minmax(96px, 1fr))",
               }}
             >
-              <div className="[font-family:var(--font-jetbrains-mono)] text-[10px] font-semibold text-[var(--text-secondary)]" />
+              <div className="sticky left-0 z-10 self-stretch bg-white shadow-[8px_0_0_0_white] [font-family:var(--font-jetbrains-mono)] text-[10px] font-semibold text-[var(--text-secondary)]" />
               {columns.map((column) => (
                 <div
                   key={column.key}
@@ -500,6 +512,7 @@ export default function SchedulePage() {
             {schedule.map((day) => (
               <DayScheduleView key={day.day} day={day} />
             ))}
+          </div>
           </div>
           </div>
         </section>
