@@ -2,10 +2,19 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, CalendarClock, FileText, Handshake, Home, Users } from "lucide-react";
+import {
+  BarChart3,
+  CalendarClock,
+  ClipboardList,
+  FileText,
+  Handshake,
+  Home,
+  Users,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const links = [
+  { href: "/admin/logistics", label: "Logistics", icon: ClipboardList },
   { href: "/admin/stats", label: "Stats", icon: BarChart3 },
   { href: "/admin/schedule", label: "Schedule", icon: CalendarClock },
   { href: "/admin/submissions", label: "Submissions", icon: FileText },
