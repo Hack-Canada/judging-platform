@@ -104,10 +104,10 @@ export async function getJudgingDataset(options?: {
 
   const rows = await loadProjectRows();
 
+  // No submissions yet: hand the portal an empty dataset so it renders its
+  // "Nothing scheduled" state instead of an error screen.
   if (!rows.length) {
-    throw new JudgingLoadError(
-      "No projects found in the database. Import submissions before opening the judge portal."
-    );
+    return { projects: [], streams: [], slots: [], scheduleApproximate: false };
   }
 
   const projects = filterProjectsByAllowList(rows, allowList);
