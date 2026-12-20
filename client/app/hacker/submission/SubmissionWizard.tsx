@@ -30,6 +30,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
+import { normalizeUrl, withScheme } from "@/lib/submission/urls";
+
 import { submitProject } from "./actions";
 
 type FormValues = {
@@ -183,6 +185,56 @@ function FieldIcon({
   );
 }
 
+function TrackPicker({
+  options,
+  selected,
+  onToggle,
+}: {
+  options: string[];
+  selected: string[];
+  onToggle: (track: string) => void;
+}) {
+  return (
+    <fieldset className="md:col-span-2">
+      <legend className="[font-family:var(--font-figtree)] text-sm font-bold text-[var(--brand-secondary)]">
+        Tracks you&apos;re entering <OptionalMark />
+      </legend>
+      <p
+        id="tracks-hint"
+        className="mt-1 [font-family:var(--font-figtree)] text-xs leading-5 text-[var(--text-secondary)]"
+      >
+        Pick every track and sponsor challenge your project fits. There&apos;s no limit.
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2" aria-describedby="tracks-hint">
+        {options.map((track) => {
+          const on = selected.includes(track);
+          return (
+            <button
+              key={track}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onToggle(track)}
+              className={`inline-flex min-h-10 items-center gap-1.5 rounded-full border px-4 py-2 [font-family:var(--font-figtree)] text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-primary)] ${
+                on
+                  ? "border-[var(--brand-primary)] bg-[var(--brand-primary)] text-white"
+                  : "border-[color:var(--bg-gray-dark)] bg-[var(--bg-light)] text-[var(--brand-secondary)] hover:border-[var(--brand-primary)]"
+              }`}
+            >
+              {on ? <Check aria-hidden="true" className="size-3.5" /> : null}
+              {track}
+            </button>
+          );
+        })}
+      </div>
+      <p className="mt-2 [font-family:var(--font-figtree)] text-xs text-[var(--text-secondary)]" aria-live="polite">
+        {selected.length === 0
+          ? "No tracks selected."
+          : `${selected.length} selected`}
+      </p>
+    </fieldset>
+  );
+}
+
 function SubmitButton() {
   const { pending } = useFormStatus();
 
@@ -249,7 +301,8 @@ function ReviewItem({
   );
 }
 
-export function SubmissionWizard() {
+export function SubmissionWizard({ trackOptions = [] }: { trackOptions?: string[] }) {
+  const [selectedTracks, setSelectedTracks] = useState<string[]>([]);
   const [currentStep, setCurrentStep] = useState(0);
   const [furthestStep, setFurthestStep] = useState(0);
   const [showAllSteps, setShowAllSteps] = useState(false);
@@ -262,6 +315,14 @@ export function SubmissionWizard() {
 
   function updateValue(field: keyof FormValues, value: string) {
     setValues((current) => ({ ...current, [field]: value }));
+  }
+
+  function toggleTrack(track: string) {
+    setSelectedTracks((current) =>
+      current.includes(track)
+        ? current.filter((t) => t !== track)
+        : [...current, track],
+    );
   }
 
   function focusStepTop() {
@@ -293,6 +354,20 @@ export function SubmissionWizard() {
         field.focus();
         return false;
       }
+    }
+
+    // Links may be typed with or without https://; only reject non-links.
+    const urlFields =
+      panel?.querySelectorAll<HTMLInputElement>("input[data-url-field]") ?? [];
+    for (const field of urlFields) {
+      const value = field.value.trim();
+      if (value && !normalizeUrl(value)) {
+        field.setCustomValidity("Enter a link like github.com/team/project");
+        field.reportValidity();
+        field.focus();
+        return false;
+      }
+      field.setCustomValidity("");
     }
 
     return true;
@@ -330,6 +405,7 @@ export function SubmissionWizard() {
 
     formRef.current?.reset();
     setValues(initialValues);
+    setSelectedTracks([]);
     setCurrentStep(0);
     setFurthestStep(0);
     setShowAllSteps(false);
@@ -465,6 +541,9 @@ export function SubmissionWizard() {
           {Object.entries(values).map(([name, value]) => (
             <input key={name} type="hidden" name={name} value={value} />
           ))}
+          {selectedTracks.map((track) => (
+            <input key={`track-${track}`} type="hidden" name="tracks" value={track} />
+          ))}
 
           <div
             key={currentStep}
@@ -588,6 +667,14 @@ export function SubmissionWizard() {
                       className={textareaClassName}
                     />
                   </FormField>
+
+                  {trackOptions.length > 0 ? (
+                    <TrackPicker
+                      options={trackOptions}
+                      selected={selectedTracks}
+                      onToggle={toggleTrack}
+                    />
+                  ) : null}
                 </div>
               ) : null}
 
@@ -618,14 +705,23 @@ export function SubmissionWizard() {
                         <FieldIcon icon={Github}>
                           <Input
                             id="githubLink"
-                            type="url"
+                            type="text"
+                            inputMode="url"
+                            autoComplete="url"
+                            autoCapitalize="none"
+                            spellCheck={false}
+                            data-url-field
                             required
                             autoFocus
                             value={values.githubLink}
-                            onChange={(event) =>
-                              updateValue("githubLink", event.target.value)
+                            onChange={(event) => {
+                              event.target.setCustomValidity("");
+                              updateValue("githubLink", event.target.value);
+                            }}
+                            onBlur={(event) =>
+                              updateValue("githubLink", withScheme(event.target.value))
                             }
-                            placeholder="https://github.com/team/project"
+                            placeholder="github.com/team/project"
                             className={`${inputClassName} pl-11`}
                           />
                         </FieldIcon>
@@ -635,12 +731,21 @@ export function SubmissionWizard() {
                         <FieldIcon icon={Youtube}>
                           <Input
                             id="youtubeLink"
-                            type="url"
+                            type="text"
+                            inputMode="url"
+                            autoComplete="url"
+                            autoCapitalize="none"
+                            spellCheck={false}
+                            data-url-field
                             value={values.youtubeLink}
-                            onChange={(event) =>
-                              updateValue("youtubeLink", event.target.value)
+                            onChange={(event) => {
+                              event.target.setCustomValidity("");
+                              updateValue("youtubeLink", event.target.value);
+                            }}
+                            onBlur={(event) =>
+                              updateValue("youtubeLink", withScheme(event.target.value))
                             }
-                            placeholder="https://youtube.com/watch?v=..."
+                            placeholder="youtube.com/watch?v=..."
                             className={`${inputClassName} pl-11`}
                           />
                         </FieldIcon>
@@ -650,12 +755,21 @@ export function SubmissionWizard() {
                         <FieldIcon icon={Rocket}>
                           <Input
                             id="demoLink"
-                            type="url"
+                            type="text"
+                            inputMode="url"
+                            autoComplete="url"
+                            autoCapitalize="none"
+                            spellCheck={false}
+                            data-url-field
                             value={values.demoLink}
-                            onChange={(event) =>
-                              updateValue("demoLink", event.target.value)
+                            onChange={(event) => {
+                              event.target.setCustomValidity("");
+                              updateValue("demoLink", event.target.value);
+                            }}
+                            onBlur={(event) =>
+                              updateValue("demoLink", withScheme(event.target.value))
                             }
-                            placeholder="https://your-project.com"
+                            placeholder="your-project.com"
                             className={`${inputClassName} pl-11`}
                           />
                         </FieldIcon>
@@ -824,6 +938,13 @@ export function SubmissionWizard() {
                       value={values.teamMembers}
                     />
                     <ReviewItem label="Tech stack" value={values.builtWith} />
+                    {trackOptions.length > 0 ? (
+                      <ReviewItem
+                        label="Tracks"
+                        value={selectedTracks.join(", ") || "None selected"}
+                        fullWidth
+                      />
+                    ) : null}
                   </ReviewSection>
 
                   <ReviewSection

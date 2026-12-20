@@ -5,6 +5,7 @@ import { loadProjectRows } from "@/lib/judging/get-data";
 import type { JudgingProject } from "@/lib/judging/types";
 import { DEMO_SPONSOR_EMAIL } from "@/db/queries";
 import type { NewSponsorInput } from "@/lib/people/validate";
+import { getOrganizerTracksSafe } from "@/lib/tracks";
 import {
   effectiveConfig,
   normalizeSelectionConfig,
@@ -194,16 +195,29 @@ export async function listSponsorsForAdmin(): Promise<AdminSponsorRow[]> {
   }));
 }
 
-/** Every distinct track across submissions, with how many projects applied. */
+/**
+ * Tracks a sponsor can be given: the organizer list (in their order) plus any
+ * other track already on a submission, each with how many projects entered it.
+ */
 export async function getTrackOptions(): Promise<{ track: string; count: number }[]> {
   const sql = getSql();
-  const rows = await sql`
-    SELECT t AS track, count(*)::int AS count
-    FROM projects, unnest(tracks) AS t
-    GROUP BY t
-    ORDER BY t ASC
-  `;
-  return rows.map((r) => ({ track: r.track, count: r.count }));
+  const [rows, organizerTracks] = await Promise.all([
+    sql`
+      SELECT t AS track, count(*)::int AS count
+      FROM projects, unnest(tracks) AS t
+      GROUP BY t
+      ORDER BY t ASC
+    `,
+    getOrganizerTracksSafe(),
+  ]);
+  const counts = new Map<string, number>(rows.map((r) => [String(r.track), Number(r.count)]));
+  const listed = new Set(organizerTracks);
+  return [
+    ...organizerTracks.map((track) => ({ track, count: counts.get(track) ?? 0 })),
+    ...[...counts]
+      .filter(([track]) => !listed.has(track))
+      .map(([track, count]) => ({ track, count })),
+  ];
 }
 
 /**

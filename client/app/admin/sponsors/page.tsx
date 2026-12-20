@@ -1,6 +1,8 @@
 import { AdminPageHeading } from "@/components/admin/page-heading";
 import { SponsorSelectionControl } from "@/components/admin/sponsor-selection-control";
 import { SponsorsManager } from "@/components/admin/sponsors-manager";
+import { TracksManager } from "@/components/admin/tracks-manager";
+import { getOrganizerTracks } from "@/lib/tracks";
 import {
   getSelectionConfig,
   getTrackOptions,
@@ -11,10 +13,11 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Admin · Sponsors" };
 
 export default async function SponsorsPage() {
-  const [sponsors, tracks, config] = await Promise.all([
+  const [sponsors, tracks, config, organizerTracks] = await Promise.all([
     listSponsorsForAdmin(),
     getTrackOptions(),
     getSelectionConfig(),
+    getOrganizerTracks(),
   ]);
   const serverNow = new Date().toISOString();
 
@@ -41,6 +44,7 @@ export default async function SponsorsPage() {
           </li>
         ))}
       </ol>
+      <TracksManager key={organizerTracks.join("\n")} initialTracks={organizerTracks} />
       <SponsorSelectionControl
         key={`${config.opensAt}-${config.maxPicks}-${config.durationMinutes}`}
         initialConfig={config}
