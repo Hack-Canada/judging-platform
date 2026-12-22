@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Check, ListChecks, Loader2, LockOpen, Plus, Search, Timer } from "lucide-react";
+import { Check, ChevronDown, ListChecks, Loader2, LockOpen, Plus, Search, Timer } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -50,12 +50,12 @@ const STATUS_META: Record<SponsorStatus, { label: string; className: string; hin
   waiting: {
     label: "Ready",
     className: "border-slate-200 bg-slate-50 text-slate-700",
-    hint: "Waiting for you to open selection.",
+    hint: "Waiting for you to open picking.",
   },
   picking: {
     label: "Picking",
     className: "border-sky-200 bg-sky-50 text-sky-900",
-    hint: "Selection is open; they haven't locked in yet.",
+    hint: "Picking is open; they haven't locked in yet.",
   },
   locked: {
     label: "Locked in",
@@ -65,7 +65,7 @@ const STATUS_META: Record<SponsorStatus, { label: string; className: string; hin
   closed: {
     label: "Window closed",
     className: "border-slate-200 bg-slate-100 text-slate-700",
-    hint: "Selection ended; picks are final.",
+    hint: "Picking has ended; picks are final.",
   },
 };
 
@@ -86,6 +86,17 @@ export function SponsorsManager({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [pendingTrack, setPendingTrack] = useState<PendingTrack | null>(null);
   const [managing, setManaging] = useState<AdminSponsorRow | null>(null);
+  // Per-sponsor settings (limit, extra time, picks) stay folded away until asked for.
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
+
+  function toggleExpanded(id: string) {
+    setExpandedIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
 
   // Keep pick counts and statuses live while sponsors are choosing.
   useEffect(() => {
@@ -171,7 +182,7 @@ export function SponsorsManager({
         </p>
         {addSponsor}
       </div>
-      <ul className="grid gap-3">
+      <ul className="grid gap-2">
         {sponsors.map((sponsor) => {
           // Each sponsor's own limit and deadline (organizer overrides applied).
           const effective = effectiveConfig(config, sponsor);
@@ -190,58 +201,62 @@ export function SponsorsManager({
               ? [{ track: sponsor.track, count: 0 }, ...tracks]
               : tracks;
 
+          const expanded = expandedIds.has(sponsor.id);
+          const settingsId = `settings-${sponsor.id}`;
+
           return (
-            <li key={sponsor.id} className="rounded-2xl border bg-white/70 p-4 shadow-sm">
-              <div className="grid gap-3 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1.6fr)_auto] sm:items-center">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold text-[var(--brand-secondary)]">
-                    {sponsor.companyName}
-                  </span>
-                  <Badge variant="outline" className={cn("font-medium", meta.className)}>
-                    {meta.label}
-                  </Badge>
-                </div>
-                <div className="mt-0.5 truncate text-xs text-muted-foreground">
-                  {sponsor.contactName} · {sponsor.contactEmail}
-                </div>
-                <div className="mt-1 text-xs text-muted-foreground">{meta.hint}</div>
-              </div>
-
-              <div className="grid gap-1">
-                <label htmlFor={selectId} className="text-xs font-medium text-muted-foreground">
-                  Judging track
-                </label>
-                <NativeSelect
-                  id={selectId}
-                  className="w-full"
-                  value={sponsor.track ?? ""}
-                  disabled={busy}
-                  onChange={(e) => requestTrackChange(sponsor, e.target.value)}
-                >
-                  <NativeSelectOption value="">No track (not judging)</NativeSelectOption>
-                  {options.map((t) => (
-                    <NativeSelectOption key={t.track} value={t.track}>
-                      {t.track} ({t.count} {t.count === 1 ? "project" : "projects"})
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-              </div>
-
-              <div className="flex items-center justify-between gap-3 sm:justify-end">
-                {sponsor.track ? (
-                  <div className="text-right">
-                    <div className="text-lg font-black tabular-nums text-[var(--brand-secondary)]">
-                      {sponsor.pickCount}
-                      <span className="text-sm font-semibold text-muted-foreground">
-                        {" "}
-                        / {effective.maxPicks}
-                      </span>
-                    </div>
-                    <div className="text-xs text-muted-foreground">picked</div>
+            <li key={sponsor.id} className="rounded-xl border bg-white/70 shadow-sm">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5">
+                <div className="min-w-0 flex-1 basis-56">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-semibold text-[var(--brand-secondary)]">{sponsor.companyName}</span>
+                    <Badge variant="outline" className={cn("font-medium", meta.className)} title={meta.hint}>
+                      {meta.label}
+                    </Badge>
+                    {sponsor.extraMinutes > 0 ? (
+                      <Badge variant="outline" className="border-sky-200 bg-sky-50 font-medium text-sky-900">
+                        +{sponsor.extraMinutes} min
+                      </Badge>
+                    ) : null}
+                    {sponsor.track && sponsor.maxPicks !== null ? (
+                      <Badge variant="outline" className="font-medium">
+                        Limit {sponsor.maxPicks}
+                      </Badge>
+                    ) : null}
                   </div>
+                  <div className="truncate text-xs text-muted-foreground">
+                    {sponsor.contactName} · {sponsor.contactEmail}
+                  </div>
+                </div>
+
+                <div className="w-full sm:w-60">
+                  <label htmlFor={selectId} className="sr-only">
+                    Judging track for {sponsor.companyName}
+                  </label>
+                  <NativeSelect
+                    id={selectId}
+                    className="w-full"
+                    value={sponsor.track ?? ""}
+                    disabled={busy}
+                    onChange={(e) => requestTrackChange(sponsor, e.target.value)}
+                  >
+                    <NativeSelectOption value="">No track (not judging)</NativeSelectOption>
+                    {options.map((t) => (
+                      <NativeSelectOption key={t.track} value={t.track}>
+                        {t.track} ({t.count} {t.count === 1 ? "project" : "projects"})
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                </div>
+
+                <div className="flex items-center gap-2">
+                {sponsor.track ? (
+                  <span className="min-w-16 text-sm tabular-nums" title={`${sponsor.pickCount} of ${effective.maxPicks} projects picked`}>
+                    <strong className="text-[var(--brand-secondary)]">{sponsor.pickCount}</strong>
+                    <span className="text-muted-foreground"> / {effective.maxPicks} picked</span>
+                  </span>
                 ) : (
-                  <span className="text-xs text-muted-foreground">Not judging</span>
+                  <span className="min-w-16 text-xs text-muted-foreground">Not judging</span>
                 )}
                 {sponsor.picksLockedAt ? (
                   <Button
@@ -266,16 +281,33 @@ export function SponsorsManager({
                     Unlock
                   </Button>
                 ) : null}
+                {sponsor.track ? (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-8 px-2 text-muted-foreground"
+                    aria-expanded={expanded}
+                    aria-controls={settingsId}
+                    onClick={() => toggleExpanded(sponsor.id)}
+                    title="Pick limit, extra time and picks"
+                  >
+                    More
+                    <ChevronDown className={cn("size-3.5 transition-transform", expanded && "rotate-180")} />
+                  </Button>
+                ) : null}
                 <DeletePersonButton
                   endpoint={`/api/admin/sponsors/${sponsor.id}`}
                   name={sponsor.companyName}
                   consequence="their project picks and booth assignments"
                 />
-              </div>
+                </div>
               </div>
 
-              {sponsor.track ? (
-                <div className="mt-3 flex flex-wrap items-end gap-x-5 gap-y-3 border-t pt-3">
+              {sponsor.track && expanded ? (
+                <div
+                  id={settingsId}
+                  className="flex flex-wrap items-end gap-x-5 gap-y-3 border-t bg-[var(--bg-light)]/50 px-4 py-3"
+                >
                   <LimitInput
                     key={`${sponsor.id}-${sponsor.maxPicks ?? "default"}`}
                     sponsor={sponsor}
@@ -545,7 +577,7 @@ function ManagePicksDialog({
         <DialogHeader>
           <DialogTitle>{sponsor?.companyName}&apos;s picks</DialogTitle>
           <DialogDescription>
-            Add or remove projects from {sponsor?.track}. This works even if selection is closed
+            Add or remove projects from {sponsor?.track}. This works even if picking is closed
             or the sponsor has locked in; the sponsor sees changes within a few seconds.
           </DialogDescription>
         </DialogHeader>

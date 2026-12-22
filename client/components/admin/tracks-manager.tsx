@@ -11,7 +11,14 @@ import { Input } from "@/components/ui/input";
 const MAX_LENGTH = 80;
 
 /** Organizer-managed track list: hackers pick from it, sponsors get one of it. */
-export function TracksManager({ initialTracks }: { initialTracks: string[] }) {
+export function TracksManager({
+  initialTracks,
+  embedded = false,
+}: {
+  initialTracks: string[];
+  /** Drop the card border when it sits inside another card. */
+  embedded?: boolean;
+}) {
   const router = useRouter();
   const [tracks, setTracks] = useState(initialTracks);
   const [draft, setDraft] = useState("");
@@ -54,14 +61,14 @@ export function TracksManager({ initialTracks }: { initialTracks: string[] }) {
   }
 
   return (
-    <section className="rounded-2xl border bg-white/70 p-4 shadow-sm">
+    <section id="tracks" className={embedded ? "scroll-mt-24" : "rounded-2xl border bg-white/70 p-4 shadow-sm"}>
       <div className="flex items-start gap-3">
         <Tags className="mt-0.5 size-4 shrink-0 text-[var(--brand-primary)]" aria-hidden="true" />
         <div>
-          <h3 className="font-semibold text-[var(--brand-secondary)]">Tracks</h3>
+          <h3 className="font-semibold text-[var(--brand-secondary)]">Tracks hackers can pick</h3>
           <p className="text-sm text-muted-foreground">
-            Hackers can pick any number of these on the submission form. Sponsors are assigned one
-            below. Removing a track doesn&apos;t change projects that already entered it.
+            Every project is also in General automatically. Removing a track doesn&apos;t change
+            projects that already entered it.
           </p>
         </div>
       </div>

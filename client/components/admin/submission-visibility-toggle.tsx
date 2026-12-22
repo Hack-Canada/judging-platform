@@ -9,7 +9,14 @@ import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 
 /** Admin switch that shows or hides the hacker portal's Submission tab. */
-export function SubmissionVisibilityToggle({ initialOpen }: { initialOpen: boolean }) {
+export function SubmissionVisibilityToggle({
+  initialOpen,
+  embedded = false,
+}: {
+  initialOpen: boolean;
+  /** Drop the card border when it sits inside another card. */
+  embedded?: boolean;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(initialOpen);
   const [saving, setSaving] = useState(false);
@@ -26,7 +33,7 @@ export function SubmissionVisibilityToggle({ initialOpen }: { initialOpen: boole
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) throw new Error(data.error ?? "Couldn't save the setting.");
       toast.success(
-        next ? "Submission tab is now visible to hackers" : "Submission tab is now hidden from hackers"
+        next ? "Submission form is open to hackers" : "Submission form is closed"
       );
       router.refresh();
     } catch (err) {
@@ -38,7 +45,7 @@ export function SubmissionVisibilityToggle({ initialOpen }: { initialOpen: boole
   }
 
   return (
-    <div className="flex items-center gap-4 rounded-2xl border bg-white/70 p-4 shadow-sm">
+    <div className={cn("flex items-center gap-4", !embedded && "rounded-2xl border bg-white/70 p-4 shadow-sm")}>
       <span
         className={cn(
           "grid size-10 shrink-0 place-items-center rounded-xl",
@@ -52,12 +59,12 @@ export function SubmissionVisibilityToggle({ initialOpen }: { initialOpen: boole
           htmlFor="submission-visibility"
           className="block font-semibold text-[var(--brand-secondary)]"
         >
-          Show Submission in the hacker portal
+          {open ? "Open: hackers can submit" : "Closed: hackers can't submit"}
         </label>
         <p className="text-sm text-muted-foreground">
           {open
-            ? "Hackers can see the Submission tab and submit projects."
-            : "Hidden. Hackers don't see the tab, and new submissions are blocked."}
+            ? "The Submission tab shows in the hacker portal. Switch off to stop new submissions."
+            : "The Submission tab is hidden from hackers. Switch on when it's time to submit."}
         </p>
       </div>
       <Switch

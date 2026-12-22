@@ -118,6 +118,12 @@ export async function seedScheduleIfEmpty(
   return draft.length;
 }
 
+export async function countScheduleSlots(): Promise<number> {
+  const sql = getSql();
+  const rows = await sql`SELECT count(*)::int AS c FROM schedule_slots`;
+  return Number(rows[0]?.c ?? 0);
+}
+
 export async function getScheduleSlots(): Promise<ScheduleSlot[]> {
   const sql = getSql();
   const rows = await sql`
