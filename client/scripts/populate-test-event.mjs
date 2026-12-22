@@ -238,7 +238,13 @@ function insertQueries(sql, event, tables) {
     VALUES (${TRACKS_CONFIG_KEY}, ${JSON.stringify({ tracks: TRACKS })}::jsonb, now())
     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`);
 
-  const projectRows = event.projects.map(({ contact, slot, ...p }) => p);
+  // Contact and slot go to their own tables below.
+  const projectRows = event.projects.map((p) => {
+    const row = { ...p };
+    delete row.contact;
+    delete row.slot;
+    return row;
+  });
   q.push(sql`
     INSERT INTO projects (
       id, project_name, tracks, members, submitter_name, submitter_email, submitted_at,
