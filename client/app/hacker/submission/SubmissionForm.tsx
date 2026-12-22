@@ -27,6 +27,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
+import { GENERAL_TRACK, isGeneralTrack } from "@/lib/general-track";
 import { normalizeUrl, withScheme } from "@/lib/submission/urls";
 
 import { submitProject } from "./actions";
@@ -200,9 +201,17 @@ function TrackPicker({
         id="tracks-hint"
         className="mt-1 [font-family:var(--font-figtree)] text-xs leading-5 text-[var(--text-secondary)]"
       >
-        Pick every track and sponsor challenge your project fits. There&apos;s no limit.
+        {`Every project is entered in ${GENERAL_TRACK} automatically. Pick any other tracks and sponsor challenges your project fits. There's no limit.`}
       </p>
       <div className="mt-3 flex flex-wrap gap-2" aria-describedby="tracks-hint">
+        <span
+          aria-label={`${GENERAL_TRACK}, always included`}
+          className="inline-flex min-h-10 cursor-default items-center gap-1.5 rounded-full border border-[var(--brand-secondary)] bg-[var(--brand-secondary)] px-4 py-2 [font-family:var(--font-figtree)] text-sm font-semibold text-white"
+        >
+          <Check aria-hidden="true" className="size-3.5" />
+          {GENERAL_TRACK}
+          <span className="text-xs font-medium opacity-75">· always included</span>
+        </span>
         {options.map((track) => {
           const on = selected.includes(track);
           return (
@@ -225,8 +234,8 @@ function TrackPicker({
       </div>
       <p className="mt-2 [font-family:var(--font-figtree)] text-xs text-[var(--text-secondary)]" aria-live="polite">
         {selected.length === 0
-          ? "No tracks selected."
-          : `${selected.length} selected`}
+          ? `${GENERAL_TRACK} only.`
+          : `${GENERAL_TRACK} + ${selected.length} selected`}
       </p>
     </fieldset>
   );
@@ -522,13 +531,11 @@ export function SubmissionForm({ trackOptions = [] }: { trackOptions?: string[] 
                 />
               </FormField>
 
-              {trackOptions.length > 0 ? (
-                <TrackPicker
-                  options={trackOptions}
-                  selected={selectedTracks}
-                  onToggle={toggleTrack}
-                />
-              ) : null}
+              <TrackPicker
+                options={trackOptions.filter((t) => !isGeneralTrack(t))}
+                selected={selectedTracks}
+                onToggle={toggleTrack}
+              />
             </div>
           </SectionCard>
 

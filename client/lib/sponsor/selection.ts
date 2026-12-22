@@ -1,3 +1,4 @@
+import { withGeneralTrack } from "@/lib/general-track";
 import { slugify } from "@/lib/judging/streams";
 
 // Sponsor project selection: during a timed window (default 60 min) each
@@ -119,12 +120,11 @@ export function normalizeOverrides(input: {
   return { ok: true, value };
 }
 
-/** Projects with no tracks count as "General", same as the judge desk streams. */
+/** Every project is also in "General", same as the judge desk streams. */
 export function projectInTrack(projectTracks: string[], track: string): boolean {
   const target = slugify(track);
   if (!target) return false;
-  const tracks = projectTracks.length ? projectTracks : ["General"];
-  return tracks.some((t) => slugify(t) === target);
+  return withGeneralTrack(projectTracks).some((t) => slugify(t) === target);
 }
 
 export type PickCheck = { ok: true } | { ok: false; status: number; error: string };

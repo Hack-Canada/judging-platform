@@ -1,3 +1,4 @@
+import { withGeneralTrack } from "@/lib/general-track";
 import {
   updateProject,
   updateProjectRoom,
@@ -45,7 +46,8 @@ export async function PATCH(
 
     const fields: ProjectUpdate = {
       project_name: projectName,
-      tracks: toArray(body.tracks),
+      // Every project stays in General even if an organizer deletes it here.
+      tracks: withGeneralTrack(toArray(body.tracks)),
       submitter_name: toNullableString(body.submitter_name),
       submitter_email: toNullableString(body.submitter_email),
       members: toArray(body.members),

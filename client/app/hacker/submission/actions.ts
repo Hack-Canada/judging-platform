@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 
 import { getSql } from "@/lib/db";
+import { withGeneralTrack } from "@/lib/general-track";
 import { getHackerPortalSettingsSafe } from "@/lib/portal-settings";
 import { CACHE_KEYS, invalidate } from "@/lib/server-cache";
 import { normalizeUrl } from "@/lib/submission/urls";
@@ -98,8 +99,11 @@ export async function submitProject(formData: FormData) {
   const gitRepo = optionalUrl(formData, "githubLink", "GitHub URL");
   const youtubeDemo = optionalUrl(formData, "youtubeLink", "YouTube demo");
   const livePostDemo = optionalUrl(formData, "demoLink", "Live demo");
-  // Only tracks the organizers listed; anything else is dropped.
-  const tracks = pickAllowedTracks(formData.getAll("tracks"), await getOrganizerTracksSafe());
+  // Only tracks the organizers listed; anything else is dropped. Every
+  // project is also entered in General.
+  const tracks = withGeneralTrack(
+    pickAllowedTracks(formData.getAll("tracks"), await getOrganizerTracksSafe()),
+  );
   const emergencyContactName = requiredText(
     formData,
     "emergencyContactName",

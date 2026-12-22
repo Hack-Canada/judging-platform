@@ -26,9 +26,14 @@ const sample: JudgingProject[] = [
 ];
 
 describe("buildStreamsFromProjects", () => {
-  it("collects all distinct tracks", () => {
+  it("collects all distinct tracks, plus General", () => {
     const streams = buildStreamsFromProjects(sample);
-    expect(streams.map((s) => s.name).sort()).toEqual(["AI", "Health", "Web"]);
+    expect(streams.map((s) => s.name).sort()).toEqual(["AI", "General", "Health", "Web"]);
+  });
+
+  it("doesn't duplicate General when a project already lists it", () => {
+    const streams = buildStreamsFromProjects([{ ...sample[0], tracks: ["general", "AI"] }]);
+    expect(streams.map((s) => s.id).sort()).toEqual(["ai", "general"]);
   });
 });
 

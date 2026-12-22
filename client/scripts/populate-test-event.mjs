@@ -27,6 +27,7 @@ const SIM_PREFIX = "[sim] ";
 const JUDGE_PREFIX = "sim-";
 const TRACK_COUNT = 10;
 const TRACKS = Array.from({ length: TRACK_COUNT }, (_, i) => `Track #${i + 1}`);
+const GENERAL_TRACK = "General"; // lib/general-track.ts
 // Keep in sync with DEFAULT_ROOMS in lib/schedule.ts.
 const ROOMS = Array.from({ length: 8 }, (_, i) => `Room ${101 + i}`);
 const SLOT_MINUTES = 5;
@@ -131,8 +132,10 @@ function buildEvent(opts) {
     const name = `${rng.pick(ADJECTIVES)} ${rng.pick(NOUNS)}`;
     const slug = `${slugify(name)}-${n}`;
     const room = ROOMS[i % ROOMS.length];
-    // Uniform 1–10, in random order (the first track is the pitch's track).
-    const tracks = rng.shuffle(TRACKS).slice(0, rng.int(1, TRACK_COUNT));
+    // Uniform 1–10, in random order (the first track is the pitch's track),
+    // plus General: every project is entered in it (lib/general-track.ts).
+    const picked = rng.shuffle(TRACKS).slice(0, rng.int(1, TRACK_COUNT));
+    const tracks = [...picked, GENERAL_TRACK];
     const members = Array.from({ length: rng.int(1, 4) }, () => `${rng.pick(FIRST)} ${rng.pick(LAST)}`);
     return {
       id: randomUUID(),
