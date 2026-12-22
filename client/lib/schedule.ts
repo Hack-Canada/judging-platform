@@ -15,7 +15,17 @@ export type ScheduleSlot = {
   durationMinutes: number;
 };
 
-export const DEFAULT_ROOMS = ["Room 101", "Room 102", "Room 103", "Room 104"];
+// Eight judging rooms; scripts/populate-test-event.mjs uses the same names.
+export const DEFAULT_ROOMS = [
+  "Room 101",
+  "Room 102",
+  "Room 103",
+  "Room 104",
+  "Room 105",
+  "Room 106",
+  "Room 107",
+  "Room 108",
+];
 export const DEFAULT_DURATION_MINUTES = 5;
 
 // Start pitches at 10:00 local on the day of the earliest submission (fallback: today).
