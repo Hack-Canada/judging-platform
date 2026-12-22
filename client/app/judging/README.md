@@ -15,6 +15,11 @@ Share one private URL per judge and stream:
 | `code` | Yes (for sync) | Judge identity stamped on every vote |
 | `stream` | Yes (recommended) | Locks the judge to one track — stream tabs hidden |
 | `projects` | No | Comma-separated project IDs — client-only assignment filter |
+| `room` | No | General room desk, e.g. `Room 103`: only the teams scheduled to pitch General in that room, at their real schedule times. Implies `stream=general`. |
+
+### General judging
+
+Every project is in General (`lib/general-track.ts`). **Admin → Schedule → General judging** sets how many times each team is judged there: 1×, 2×, 3× or a custom number up to the room count. Applying it rebuilds the pitch schedule as a rotation (`lib/judging/general-rotation.ts`). Each team pitches once per round, in a different room each round, and no room is double-booked. The card links one desk per room (`/judging?code=general-room-103&stream=general&room=Room%20103`) and tracks how many teams have been reviewed in General by N different judges.
 
 Example: `/judging?code=J42&stream=google-build-with-ai-track&projects=abc,def`
 

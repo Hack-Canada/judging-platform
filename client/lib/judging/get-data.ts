@@ -5,6 +5,7 @@ import {
   readSlotGenerationConfig,
 } from "./slot-generation";
 import { buildProjectLinks } from "./format";
+import { GENERAL_ROUND_PREFIX } from "./general-rotation";
 import { buildStreamsFromProjects, filterProjectsByAllowList } from "./streams";
 import type { JudgingProject, JudgingSlot, JudgingStream } from "./types";
 
@@ -91,8 +92,56 @@ async function readProjectRows(): Promise<JudgingProject[]> {
   }
 }
 
+/**
+ * One room's General desk: only the teams pitching General in `room`, with
+ * their real schedule times (Admin → Schedule) instead of synthetic ones.
+ */
+async function getGeneralRoomDataset(
+  rows: JudgingProject[],
+  room: string
+): Promise<JudgingDataset> {
+  const sql = getSql();
+  const slotRows = (await sql`
+    SELECT id, project_id, room, scheduled_at, duration_minutes
+    FROM schedule_slots
+    WHERE room = ${room} AND track LIKE ${GENERAL_ROUND_PREFIX + "%"}
+    ORDER BY scheduled_at ASC
+  `) as {
+    id: string;
+    project_id: string;
+    room: string;
+    scheduled_at: string;
+    duration_minutes: number;
+  }[];
+
+  const byId = new Map(rows.map((p) => [p.id, p]));
+  const slots: JudgingSlot[] = slotRows
+    .filter((s) => byId.has(String(s.project_id)))
+    .map((s) => {
+      const start = new Date(s.scheduled_at);
+      return {
+        id: String(s.id),
+        projectId: String(s.project_id),
+        streamId: "general",
+        startTime: start.toISOString(),
+        endTime: new Date(start.getTime() + s.duration_minutes * 60_000).toISOString(),
+        room: s.room,
+      };
+    });
+  const ids = new Set(slots.map((s) => s.projectId));
+
+  return {
+    projects: rows.filter((p) => ids.has(p.id)).map((p) => ({ ...p, room })),
+    streams: [{ id: "general", name: `General · ${room}`, shortName: room }],
+    slots,
+    scheduleApproximate: false,
+  };
+}
+
 export async function getJudgingDataset(options?: {
   projectAllowList?: string[];
+  /** General room desk: only teams scheduled to pitch General in this room. */
+  room?: string;
 }): Promise<JudgingDataset> {
   const allowList = options?.projectAllowList;
 
@@ -103,6 +152,10 @@ export async function getJudgingDataset(options?: {
   }
 
   const rows = await loadProjectRows();
+
+  if (options?.room && rows.length) {
+    return getGeneralRoomDataset(filterProjectsByAllowList(rows, allowList), options.room);
+  }
 
   // No submissions yet: hand the portal an empty dataset so it renders its
   // "Nothing scheduled" state instead of an error screen.

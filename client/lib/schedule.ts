@@ -1,5 +1,10 @@
 import type { Project } from "@/lib/queries";
 import { getSql } from "@/lib/db";
+import {
+  buildGeneralRotation,
+  defaultScheduleStart,
+  generalRoundLabel,
+} from "@/lib/judging/general-rotation";
 import { CACHE_KEYS, invalidate } from "@/lib/server-cache";
 
 // Draft schedule generation. Until the real `schedule_slots` table exists
@@ -28,33 +33,55 @@ export const DEFAULT_ROOMS = [
 ];
 export const DEFAULT_DURATION_MINUTES = 5;
 
-// Start pitches at 10:00 local on the day of the earliest submission (fallback: today).
-function scheduleStart(projects: Project[]): Date {
-  const first = projects.find((p) => p.submitted_at)?.submitted_at;
-  const base = first ? new Date(first) : new Date();
-  base.setHours(10, 0, 0, 0);
-  return base;
-}
-
+/**
+ * The General judging rotation: every team pitches `passes` times, each in a
+ * different room (see lib/judging/general-rotation.ts). Pitches start at
+ * 10:00 local on the day of the earliest submission (fallback: today).
+ */
 export function deriveSchedule(
   projects: Project[],
   rooms: string[] = DEFAULT_ROOMS,
   durationMinutes: number = DEFAULT_DURATION_MINUTES,
+  passes = 1,
 ): ScheduleSlot[] {
-  const start = scheduleStart(projects).getTime();
-  return projects.map((p, i) => {
-    const room = rooms[i % rooms.length];
-    const slotIndex = Math.floor(i / rooms.length);
-    const scheduledAt = new Date(start + slotIndex * durationMinutes * 60_000);
-    return {
-      id: p.id,
-      projectName: p.project_name,
-      track: p.tracks[0] ?? "General",
-      room,
-      scheduledAt: scheduledAt.toISOString(),
-      durationMinutes,
-    };
-  });
+  const names = new Map(projects.map((p) => [p.id, p.project_name]));
+  const start = defaultScheduleStart(projects.map((p) => p.submitted_at));
+  return buildGeneralRotation(
+    projects.map((p) => p.id),
+    rooms,
+    passes,
+    start,
+    durationMinutes,
+  ).map((s) => ({
+    id: s.projectId,
+    projectName: names.get(s.projectId) ?? "",
+    track: generalRoundLabel(s.round),
+    room: s.room,
+    scheduledAt: s.scheduledAt,
+    durationMinutes: s.durationMinutes,
+  }));
+}
+
+/**
+ * Replaces the whole pitch schedule with the General rotation, in one
+ * transaction. Manual moves and added pitches are discarded.
+ */
+export async function rebuildSchedule(projects: Project[], passes: number): Promise<number> {
+  const sql = getSql();
+  const draft = deriveSchedule(projects, DEFAULT_ROOMS, DEFAULT_DURATION_MINUTES, passes);
+  await sql.transaction([
+    sql`DELETE FROM schedule_slots`,
+    sql`
+      INSERT INTO schedule_slots (project_id, room, track, scheduled_at, duration_minutes)
+      SELECT * FROM unnest(
+        ${draft.map((s) => s.id)}::uuid[], ${draft.map((s) => s.room)}::text[],
+        ${draft.map((s) => s.track)}::text[], ${draft.map((s) => s.scheduledAt)}::timestamptz[],
+        ${draft.map((s) => s.durationMinutes)}::int[]
+      )
+    `,
+  ]);
+  invalidate(CACHE_KEYS.schedule, CACHE_KEYS.projectScheduleSlots);
+  return draft.length;
 }
 
 // ---------------------------------------------------------------------------
@@ -67,12 +94,13 @@ export function deriveSchedule(
 // No-op if slots already exist. Returns the number of rows inserted.
 export async function seedScheduleIfEmpty(
   projects: Project[],
+  passes = 1,
 ): Promise<number> {
   const sql = getSql();
   const existing = await sql`SELECT count(*)::int AS c FROM schedule_slots`;
   if (existing[0].c > 0 || projects.length === 0) return 0;
 
-  const draft = deriveSchedule(projects);
+  const draft = deriveSchedule(projects, DEFAULT_ROOMS, DEFAULT_DURATION_MINUTES, passes);
   const projectIds = draft.map((s) => s.id);
   const rooms = draft.map((s) => s.room);
   const tracks = draft.map((s) => s.track);

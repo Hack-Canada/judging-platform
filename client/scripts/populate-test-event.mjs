@@ -3,8 +3,10 @@
 //   - Organizer tracks "Track #1" … "Track #10"
 //   - N projects (default 60), each entered in a random 1–10 tracks, so some
 //     pick one track and some pick all of them
-//   - 8 judging rooms (Room 101–108): every project gets a room and a pitch
-//     slot in schedule_slots
+//   - 8 judging rooms (Room 101–108): every project gets a room, and the
+//     whole pitch schedule is rebuilt as the General rotation: every team
+//     (test and real) pitches General N times, each in a different room. N is
+//     the Admin → Schedule → General judging setting (default 1).
 //   - 20 judges, 2 per track: one sponsor judge (also a row in `sponsors`
 //     with that track) and one general judge. Judges are desk links:
 //     /judging?code=<code>&stream=track-<n> locks the desk to their track.
@@ -30,8 +32,9 @@ const TRACKS = Array.from({ length: TRACK_COUNT }, (_, i) => `Track #${i + 1}`);
 const GENERAL_TRACK = "General"; // lib/general-track.ts
 // Keep in sync with DEFAULT_ROOMS in lib/schedule.ts.
 const ROOMS = Array.from({ length: 8 }, (_, i) => `Room ${101 + i}`);
-const SLOT_MINUTES = 5;
+const SLOT_MINUTES = 5; // DEFAULT_DURATION_MINUTES in lib/schedule.ts
 const TRACKS_CONFIG_KEY = "tracks"; // lib/tracks.ts CONFIG_KEY
+const GENERAL_CONFIG_KEY = "general_judging"; // lib/judging/general-config.ts
 
 // --- Args ------------------------------------------------------------------
 
@@ -122,10 +125,37 @@ function paragraph(rng, sentences) {
   return Array.from({ length: sentences }, () => rng.pick(SENTENCES)).join(" ");
 }
 
+// --- General rotation --------------------------------------------------------
+// Same layout as buildGeneralRotation in lib/judging/general-rotation.ts (keep
+// in sync): in round k team i pitches in room (i + k) mod R at position
+// floor(i / R); rounds run back to back.
+
+function generalRotation(projects, passes, slotMinutes = SLOT_MINUTES) {
+  if (!projects.length) return [];
+  const R = ROOMS.length;
+  const rounds = Math.min(R, Math.max(1, passes));
+  const perRound = Math.ceil(projects.length / R);
+  // 10:00 local on the earliest submission day (defaultScheduleStart).
+  const times = projects.map((p) => Date.parse(p.submitted_at)).filter(Number.isFinite);
+  const start = new Date(times.length ? Math.min(...times) : Date.now());
+  start.setHours(10, 0, 0, 0);
+  const slots = [];
+  for (let k = 0; k < rounds; k++) {
+    projects.forEach((p, i) => {
+      slots.push({
+        project_id: p.id,
+        room: ROOMS[(i + k) % R],
+        track: `General · Round ${k + 1}`,
+        scheduled_at: new Date(start.getTime() + (k * perRound + Math.floor(i / R)) * slotMinutes * 60_000).toISOString(),
+        duration_minutes: slotMinutes,
+      });
+    });
+  }
+  return slots;
+}
+
 function buildEvent(opts) {
   const rng = createRng(opts.seed);
-  const start = new Date();
-  start.setHours(10, 0, 0, 0);
 
   const projects = Array.from({ length: opts.projects }, (_, i) => {
     const n = i + 1;
@@ -158,12 +188,6 @@ function buildEvent(opts) {
         contact_name: `${rng.pick(FIRST)} ${rng.pick(LAST)}`,
         contact_phone: `555-01${pad(n % 100)}`,
         relationship: rng.pick(RELATIONSHIPS),
-      },
-      slot: {
-        room,
-        track: tracks[0],
-        scheduled_at: new Date(start.getTime() + Math.floor(i / ROOMS.length) * SLOT_MINUTES * 60_000).toISOString(),
-        duration_minutes: SLOT_MINUTES,
       },
     };
   });
@@ -241,11 +265,10 @@ function insertQueries(sql, event, tables) {
     VALUES (${TRACKS_CONFIG_KEY}, ${JSON.stringify({ tracks: TRACKS })}::jsonb, now())
     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`);
 
-  // Contact and slot go to their own tables below.
+  // The contact goes to its own table below.
   const projectRows = event.projects.map((p) => {
     const row = { ...p };
     delete row.contact;
-    delete row.slot;
     return row;
   });
   q.push(sql`
@@ -276,7 +299,9 @@ function insertQueries(sql, event, tables) {
   }
 
   if (tables.has("schedule_slots")) {
-    const rows = event.projects.map((p) => ({ project_id: p.id, ...p.slot }));
+    // Rebuild the whole pitch schedule (all teams) as the General rotation.
+    const rows = event.schedule;
+    q.push(sql`DELETE FROM schedule_slots`);
     q.push(sql`
       INSERT INTO schedule_slots (project_id, room, track, scheduled_at, duration_minutes)
       SELECT r.project_id, r.room, r.track, r.scheduled_at, r.duration_minutes
@@ -368,6 +393,19 @@ async function main() {
     throw new Error("judging_event_config doesn't exist yet. Open /judging once (it creates the judging tables), then re-run.");
   }
 
+  // General rotation over every team: real ones (as Admin orders them) plus this run's.
+  const [config] = await sql`SELECT value FROM judging_event_config WHERE key = ${GENERAL_CONFIG_KEY}`;
+  const passes = Math.min(ROOMS.length, Math.max(1, Math.round(Number(config?.value?.passes) || 1)));
+  const realProjects = await sql`
+    SELECT id, submitted_at FROM projects
+    WHERE project_name NOT LIKE ${SIM_PREFIX + "%"}
+    ORDER BY submitted_at ASC NULLS LAST, project_name ASC`;
+  const now = new Date().toISOString();
+  const simProjects = [...event.projects]
+    .sort((a, b) => a.project_name.localeCompare(b.project_name))
+    .map((p) => ({ id: p.id, submitted_at: now }));
+  event.schedule = generalRotation([...realProjects, ...simProjects], passes);
+
   const started = performance.now();
   const results = await sql.transaction([...cleanupQueries(sql, tables), ...insertQueries(sql, event, tables)]);
   const removed = tally(results);
@@ -376,7 +414,15 @@ async function main() {
       (Object.keys(removed).length ? ` Replaced a previous run (${JSON.stringify(removed)}).` : ""),
   );
   console.log(`Wrote ${event.projects.length} projects, ${event.sponsors.length} sponsors, ${TRACKS.length} tracks.`);
-  if (!tables.has("schedule_slots")) console.log("  (schedule_slots doesn't exist; skipped pitch slots)");
+  if (tables.has("schedule_slots")) {
+    console.log(
+      `Rebuilt the pitch schedule: ${event.schedule.length} General pitches, ` +
+        (passes === 1 ? "every team in one room" : `every team in ${passes} different rooms`) +
+        " (Admin → Schedule → General judging).",
+    );
+  } else {
+    console.log("  (schedule_slots doesn't exist; skipped pitch slots)");
+  }
   console.log("Remove it all with: npm run db:populate -- --yes --cleanup");
 }
 
