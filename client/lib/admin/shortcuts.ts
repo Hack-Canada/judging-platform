@@ -48,7 +48,7 @@ export const SHARE_AUDIENCES: ShareAudience[] = [
   {
     id: "sponsor",
     title: "Sponsors",
-    description: "Their booth schedule and the projects they pick and judge.",
+    description: "Send each sponsor their own link (copy it from their row on the Sponsors page).",
     main: { label: "Sponsor portal", path: "/sponsor" },
     extras: [{ label: "Sponsor judging", path: "/sponsor/judging" }],
   },

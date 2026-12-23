@@ -35,7 +35,9 @@ import {
   type SponsorStatus,
 } from "@/lib/sponsor/selection";
 import type { AdminSponsorRow } from "@/lib/sponsor/store";
+import { sponsorLinkPath } from "@/lib/sponsor/link";
 import { AddPersonDialog } from "@/components/admin/add-person-dialog";
+import { CopyLinkButton } from "@/components/admin/copy-link-button";
 import { DeletePersonButton } from "@/components/admin/delete-person-button";
 import { cn } from "@/lib/utils";
 
@@ -295,6 +297,7 @@ export function SponsorsManager({
                     <ChevronDown className={cn("size-3.5 transition-transform", expanded && "rotate-180")} />
                   </Button>
                 ) : null}
+                <CopyLinkButton path={sponsorLinkPath(sponsor.id)} label={`${sponsor.companyName}'s sponsor portal`} />
                 <DeletePersonButton
                   endpoint={`/api/admin/sponsors/${sponsor.id}`}
                   name={sponsor.companyName}

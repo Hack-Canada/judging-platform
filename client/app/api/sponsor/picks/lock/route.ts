@@ -1,12 +1,13 @@
 import { checkLock, getSelectionWindow } from "@/lib/sponsor/selection";
-import { getDemoSponsor, getPickIds, getSponsorConfig, lockPicks } from "@/lib/sponsor/store";
+import { getCurrentSponsor } from "@/lib/sponsor/identity";
+import { getPickIds, getSponsorConfig, lockPicks } from "@/lib/sponsor/store";
 
 /** Sponsor locks in their picks early so they can start judging right away. */
 export async function POST() {
   try {
-    const sponsor = await getDemoSponsor();
+    const sponsor = await getCurrentSponsor();
     if (!sponsor) {
-      return Response.json({ ok: false, error: "Sponsor account not found." }, { status: 404 });
+      return Response.json({ ok: false, error: "We don't know which sponsor you are yet. Open the sponsor link your organizer sent you." }, { status: 404 });
     }
     const [config, pickIds] = await Promise.all([getSponsorConfig(sponsor), getPickIds(sponsor.id)]);
     const check = checkLock({

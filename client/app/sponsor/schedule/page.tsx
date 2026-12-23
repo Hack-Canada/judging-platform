@@ -1,9 +1,14 @@
-import { getDemoSponsorSchedule } from "@/db/queries";
+import { getSponsorSchedule } from "@/db/queries";
 import { ScheduleViewSwitcher } from "@/components/schedule/schedule-view-switcher";
 import { PortalPage, PortalPageHeader } from "@/components/portal/portal-page-header";
+import { getCurrentSponsor } from "@/lib/sponsor/identity";
+
+// Per sponsor (cookie from their personal link), so never prerendered.
+export const dynamic = "force-dynamic";
 
 export default async function SchedulePage() {
-  const events = await getDemoSponsorSchedule();
+  const sponsor = await getCurrentSponsor().catch(() => null);
+  const events = await getSponsorSchedule(sponsor?.id);
 
   return (
     <PortalPage>

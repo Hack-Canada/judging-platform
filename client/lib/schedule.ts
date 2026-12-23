@@ -3,6 +3,7 @@ import { getSql } from "@/lib/db";
 import {
   buildGeneralRotation,
   defaultScheduleStart,
+  GENERAL_ROUND_PREFIX,
   generalRoundLabel,
 } from "@/lib/judging/general-rotation";
 import { CACHE_KEYS, invalidate } from "@/lib/server-cache";
@@ -116,6 +117,113 @@ export async function seedScheduleIfEmpty(
   `;
   invalidate(CACHE_KEYS.schedule, CACHE_KEYS.projectScheduleSlots);
   return draft.length;
+}
+
+// ---------------------------------------------------------------------------
+// Late teams. The rotation is built once (first admin visit, or "Rebuild
+// schedule"); anyone who submits afterwards is slotted in here instead of
+// being left without a pitch.
+// ---------------------------------------------------------------------------
+
+/** Serializes concurrent placements so two late teams can't take the same cell. */
+const PLACEMENT_LOCK = 724_215;
+/** Teams per transaction when catching up many at once. */
+const PLACEMENT_CHUNK = 25;
+
+/**
+ * One statement = one more General slot for `projectId`, in the earliest free
+ * cell on the schedule's 5-minute grid that is:
+ *   - not in the past,
+ *   - free in that room for the whole slot (overlap check, so nudged pitches count),
+ *   - in a room this team hasn't used,
+ *   - at a time this team isn't pitching anywhere else.
+ * Inserts nothing if the team already has `passes` slots or there's no
+ * schedule yet (the first admin visit builds the full rotation instead).
+ */
+function nextGeneralSlotQuery(sql: ReturnType<typeof getSql>, projectId: string, passes: number) {
+  const dur = DEFAULT_DURATION_MINUTES;
+  return sql`
+    INSERT INTO schedule_slots (project_id, room, track, scheduled_at, duration_minutes)
+    SELECT ${projectId}::uuid, c.room,
+           ${GENERAL_ROUND_PREFIX} || ((SELECT count(*) FROM schedule_slots WHERE project_id = ${projectId}::uuid) + 1),
+           c.at, ${dur}::int
+    FROM (
+      SELECT r.room, r.ord, g.t, b.base + g.t * make_interval(mins => ${dur}::int) AS at
+      FROM (
+        SELECT CASE
+                 WHEN now() > min(scheduled_at) THEN
+                   min(scheduled_at)
+                   + ceil(extract(epoch FROM now() - min(scheduled_at)) / (${dur}::int * 60))::float8
+                     * make_interval(mins => ${dur}::int)
+                 ELSE min(scheduled_at)
+               END AS base
+        FROM schedule_slots
+      ) b,
+      unnest(${DEFAULT_ROOMS}::text[]) WITH ORDINALITY AS r(room, ord),
+      generate_series(0, 2000) AS g(t)
+      WHERE b.base IS NOT NULL
+    ) c
+    WHERE (SELECT count(*) FROM schedule_slots WHERE project_id = ${projectId}::uuid) < ${passes}
+      AND NOT EXISTS (
+        SELECT 1 FROM schedule_slots s
+        WHERE s.room = c.room
+          AND s.scheduled_at < c.at + make_interval(mins => ${dur}::int)
+          AND s.scheduled_at + make_interval(mins => s.duration_minutes) > c.at
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM schedule_slots s
+        WHERE s.project_id = ${projectId}::uuid
+          AND (
+            s.room = c.room
+            OR (s.scheduled_at < c.at + make_interval(mins => ${dur}::int)
+                AND s.scheduled_at + make_interval(mins => s.duration_minutes) > c.at)
+          )
+      )
+    ORDER BY c.t, c.ord
+    LIMIT 1
+    RETURNING 1
+  `;
+}
+
+/** Gives each team its missing General slots. Returns how many slots were added. */
+export async function scheduleTeams(projectIds: string[], passes: number): Promise<number> {
+  if (!projectIds.length) return 0;
+  const sql = getSql();
+  let added = 0;
+  for (let i = 0; i < projectIds.length; i += PLACEMENT_CHUNK) {
+    const chunk = projectIds.slice(i, i + PLACEMENT_CHUNK);
+    const results = await sql.transaction([
+      sql`SELECT pg_advisory_xact_lock(${PLACEMENT_LOCK})`,
+      ...chunk.flatMap((id) => Array.from({ length: passes }, () => nextGeneralSlotQuery(sql, id, passes))),
+    ]);
+    added += results.slice(1).reduce((n, rows) => n + rows.length, 0);
+  }
+  if (added) invalidate(CACHE_KEYS.schedule, CACHE_KEYS.projectScheduleSlots);
+  return added;
+}
+
+/** Teams with no pitch slot at all (only meaningful once a schedule exists). */
+export async function countUnscheduledProjects(): Promise<number> {
+  const sql = getSql();
+  const rows = await sql`
+    SELECT CASE WHEN EXISTS (SELECT 1 FROM schedule_slots)
+                THEN (SELECT count(*)::int FROM projects p
+                      WHERE NOT EXISTS (SELECT 1 FROM schedule_slots s WHERE s.project_id = p.id))
+                ELSE 0 END AS n
+  `;
+  return Number(rows[0]?.n ?? 0);
+}
+
+/** Slots in every team that has none yet (e.g. submitted after the rotation was built). */
+export async function scheduleUnscheduledProjects(passes: number): Promise<number> {
+  const sql = getSql();
+  const rows = await sql`
+    SELECT p.id FROM projects p
+    WHERE EXISTS (SELECT 1 FROM schedule_slots)
+      AND NOT EXISTS (SELECT 1 FROM schedule_slots s WHERE s.project_id = p.id)
+    ORDER BY p.submitted_at ASC NULLS LAST, p.project_name ASC
+  `;
+  return scheduleTeams(rows.map((r) => String(r.id)), passes);
 }
 
 export async function countScheduleSlots(): Promise<number> {

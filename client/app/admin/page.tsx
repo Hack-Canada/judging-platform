@@ -28,7 +28,7 @@ import {
   getTeamSizeDistribution,
   getTrackCounts,
 } from "@/lib/queries";
-import { countScheduleSlots, DEFAULT_ROOMS } from "@/lib/schedule";
+import { countScheduleSlots, countUnscheduledProjects, DEFAULT_ROOMS } from "@/lib/schedule";
 import { getSelectionWindow } from "@/lib/sponsor/selection";
 import { getSelectionConfig, listSponsorsForAdmin } from "@/lib/sponsor/store";
 import { getOrganizerTracks } from "@/lib/tracks";
@@ -95,7 +95,10 @@ export default async function OverviewPage() {
       settle(getTeamSizeDistribution()),
       settle(getSubmissionTimeline()),
     ]);
-  const coverage = passes ? await settle(getGeneralCoverage(passes)) : null;
+  const [coverage, unscheduled] = await Promise.all([
+    passes ? settle(getGeneralCoverage(passes)) : Promise.resolve(null),
+    settle(countUnscheduledProjects()),
+  ]);
   const window = selection ? getSelectionWindow(selection, new Date()) : null;
   const sponsorsWithoutTrack = sponsors?.filter((s) => !s.track).length ?? 0;
   const dash = "—";
@@ -181,14 +184,16 @@ export default async function OverviewPage() {
       action: window?.phase === "open" ? "Watch" : "Manage",
     },
     {
-      title: "General judging",
+      title: unscheduled ? "Teams without a pitch slot" : "General judging",
       detail:
         passes === null
           ? "Couldn't load."
-          : `Each team visits ${plural(passes, "room")} · ${plural(pitches ?? 0, "pitch", "pitches")} scheduled across ${rooms} rooms.`,
-      tone: pitches ? "done" : "todo",
+          : unscheduled
+            ? `${plural(unscheduled, "team")} ${unscheduled === 1 ? "has" : "have"} no pitch slot yet. Opening Judging adds them.`
+            : `Each team visits ${plural(passes, "room")} · ${plural(pitches ?? 0, "pitch", "pitches")} scheduled across ${rooms} rooms.`,
+      tone: pitches && !unscheduled ? "done" : "todo",
       href: "/admin/schedule",
-      action: "Adjust",
+      action: unscheduled ? "Fix" : "Adjust",
     },
     {
       title: "Volunteers",

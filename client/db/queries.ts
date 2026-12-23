@@ -92,7 +92,7 @@ export async function getPublicEvents(): Promise<ScheduleEvent[]> {
   }));
 }
 
-async function getSponsorOwnItems(sponsorId?: string): Promise<ScheduleEvent[]> {
+export async function getSponsorOwnItems(sponsorId?: string): Promise<ScheduleEvent[]> {
   const db = getDb();
 
   const scheduleRows = await db.select().from(schedule);
@@ -150,24 +150,4 @@ export async function getSponsorSchedule(sponsorId?: string): Promise<ScheduleEv
   return [...publicEvents, ...sponsorItems].sort((a, b) =>
     a.startTime.localeCompare(b.startTime)
   );
-}
-
-async function getDemoSponsorId(): Promise<string | undefined> {
-  const db = getDb();
-  const [sponsor] = await db
-    .select({ id: sponsors.id })
-    .from(sponsors)
-    .where(eq(sponsors.contactEmail, DEMO_SPONSOR_EMAIL));
-
-  return sponsor?.id;
-}
-
-/** Demo stand-in for "the logged-in sponsor's" full schedule (public + their own). */
-export async function getDemoSponsorSchedule(): Promise<ScheduleEvent[]> {
-  return getSponsorSchedule(await getDemoSponsorId());
-}
-
-/** Demo stand-in for "the logged-in sponsor's" own items only (dashboard). */
-export async function getDemoSponsorAssignments(): Promise<ScheduleEvent[]> {
-  return getSponsorOwnItems(await getDemoSponsorId());
 }
