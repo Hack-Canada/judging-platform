@@ -181,12 +181,19 @@ export function GeneralJudgingCard({
       </p>
 
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <Button type="button" disabled={!changed || busy || teams === 0} onClick={() => setConfirming(true)}>
-          Apply to schedule
+        <Button
+          type="button"
+          variant={changed ? "default" : "outline"}
+          disabled={busy || teams === 0}
+          onClick={() => setConfirming(true)}
+        >
+          {changed ? "Apply to schedule" : "Rebuild schedule"}
         </Button>
-        {changed ? (
-          <span className="text-xs text-muted-foreground">Currently {saved}×. Applying rebuilds the grid below.</span>
-        ) : null}
+        <span className="text-xs text-muted-foreground">
+          {changed
+            ? `Currently ${saved}×. Applying rebuilds the grid below.`
+            : "Teams who submit late are added automatically. Rebuild only to start the rotation over."}
+        </span>
       </div>
 
       <details className="mt-4 rounded-xl border bg-white/60 px-3 py-2 text-sm">

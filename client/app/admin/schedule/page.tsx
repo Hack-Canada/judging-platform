@@ -1,6 +1,7 @@
 import { getProjects } from "@/lib/queries";
 import {
   seedScheduleIfEmpty,
+  scheduleUnscheduledProjects,
   getScheduleSlots,
   DEFAULT_ROOMS,
   DEFAULT_DURATION_MINUTES,
@@ -18,8 +19,10 @@ export const metadata = { title: "Admin · Judging" };
 export default async function SchedulePage() {
   const projects = await getProjects();
   const passes = await getGeneralPassesSafe(DEFAULT_ROOMS.length);
-  // Seed the schedule from the General rotation on first visit, then read it back.
+  // Seed the schedule from the General rotation on first visit, slot in anyone
+  // who submitted after it was built, then read it back.
   await seedScheduleIfEmpty(projects, passes);
+  await scheduleUnscheduledProjects(passes);
   const slots = await getScheduleSlots();
   let coverage: GeneralCoverage | null = null;
   try {
