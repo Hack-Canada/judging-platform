@@ -1,3 +1,5 @@
+import { withGeneralTrack } from "@/lib/general-track";
+
 import { snapToFiveMinutes } from "./format";
 import { buildStreamsFromProjects } from "./streams";
 import type { JudgingProject, JudgingSlot } from "./types";
@@ -37,8 +39,8 @@ export function readSlotGenerationConfig(): SlotGenerationConfig {
 function projectsInStream(projects: JudgingProject[], streamId: string): JudgingProject[] {
   return projects
     .filter((project) => {
-      const tracks = project.tracks.length ? project.tracks : ["General"];
-      return tracks.some(
+      // Every project is also in General.
+      return withGeneralTrack(project.tracks).some(
         (track) =>
           track.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") === streamId
       );

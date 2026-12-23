@@ -1,3 +1,5 @@
+import { withGeneralTrack } from "@/lib/general-track";
+
 import type { JudgingProject, JudgingStream } from "./types";
 
 export function slugify(value: string): string {
@@ -18,8 +20,8 @@ export function buildStreamsFromProjects(projects: JudgingProject[]): JudgingStr
   const byId = new Map<string, JudgingStream>();
 
   for (const project of projects) {
-    const tracks = project.tracks.length ? project.tracks : ["General"];
-    for (const track of tracks) {
+    // Every project is also in General.
+    for (const track of withGeneralTrack(project.tracks)) {
       const id = slugify(track);
       if (!byId.has(id)) {
         byId.set(id, { id, name: track, shortName: track });

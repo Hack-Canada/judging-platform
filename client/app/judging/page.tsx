@@ -15,6 +15,8 @@ type PageProps = {
     code?: string;
     /** Comma-separated project IDs - client-only assignment filter. */
     projects?: string;
+    /** General room desk (e.g. "Room 103"): only teams pitching General there. */
+    room?: string;
   }>;
 };
 
@@ -29,15 +31,18 @@ export default async function JudgingPage({ searchParams }: PageProps) {
   let scheduleApproximate;
   let loadError: string | undefined;
 
+  const room = params.room?.trim() || undefined;
+
   try {
     const data = await getJudgingDataset({
       projectAllowList: parseProjectAllowList(params.projects),
+      room,
     });
     projects = data.projects;
     streams = data.streams;
     slots = data.slots;
     scheduleApproximate = data.scheduleApproximate;
-    initialStreamId = pickInitialStream(streams, slots, params.stream);
+    initialStreamId = pickInitialStream(streams, slots, room ? "general" : params.stream);
     initialScheduleOffset = await getScheduleOffsetMinutes();
   } catch (error) {
     loadError =
@@ -48,7 +53,7 @@ export default async function JudgingPage({ searchParams }: PageProps) {
     return <JudgingErrorScreen message={loadError} />;
   }
 
-  const streamLocked = Boolean(params.stream?.trim());
+  const streamLocked = Boolean(params.stream?.trim() || room);
 
   return (
     <JudgingPortal

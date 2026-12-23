@@ -3,8 +3,11 @@ import {
   seedScheduleIfEmpty,
   getScheduleSlots,
   DEFAULT_ROOMS,
+  DEFAULT_DURATION_MINUTES,
 } from "@/lib/schedule";
+import { getGeneralCoverage, getGeneralPassesSafe, type GeneralCoverage } from "@/lib/judging/general-config";
 import { ScheduleManager } from "@/components/admin/schedule-manager";
+import { GeneralJudgingCard } from "@/components/admin/general-judging-card";
 import { AdminPageHeading } from "@/components/admin/page-heading";
 
 // Admin data must be live; without this the page is prerendered at build time
@@ -14,9 +17,16 @@ export const metadata = { title: "Admin · Schedule" };
 
 export default async function SchedulePage() {
   const projects = await getProjects();
-  // Seed the schedule from the derived draft on first visit, then read it back.
-  await seedScheduleIfEmpty(projects);
+  const passes = await getGeneralPassesSafe(DEFAULT_ROOMS.length);
+  // Seed the schedule from the General rotation on first visit, then read it back.
+  await seedScheduleIfEmpty(projects, passes);
   const slots = await getScheduleSlots();
+  let coverage: GeneralCoverage | null = null;
+  try {
+    coverage = await getGeneralCoverage(passes);
+  } catch {
+    coverage = null;
+  }
 
   return (
     <div className="space-y-6">
@@ -24,7 +34,17 @@ export default async function SchedulePage() {
         title="Schedule manager"
         description="Drag pitches to reschedule, apply quick delays, and search across all projects — changes go live for everyone."
       />
+      <GeneralJudgingCard
+        initialPasses={passes}
+        rooms={DEFAULT_ROOMS}
+        teams={projects.length}
+        slotMinutes={DEFAULT_DURATION_MINUTES}
+        coverage={coverage}
+      />
       <ScheduleManager
+        // Remount when General judging rebuilds the schedule, so the grid shows
+        // the new pitches right away instead of on its next poll.
+        key={`general-${passes}-${slots.length}`}
         initialSlots={slots}
         rooms={DEFAULT_ROOMS}
         projects={projects.map((p) => ({

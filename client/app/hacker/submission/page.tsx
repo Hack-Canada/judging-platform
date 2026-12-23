@@ -3,7 +3,7 @@ import Link from "next/link";
 import { getHackerPortalSettingsSafe } from "@/lib/portal-settings";
 import { getOrganizerTracksSafe } from "@/lib/tracks";
 
-import { SubmissionWizard } from "./SubmissionWizard";
+import { SubmissionForm } from "./SubmissionForm";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +13,7 @@ export default async function SubmissionPage() {
     getOrganizerTracksSafe(),
   ]);
   if (!submissionsOpen) return <SubmissionsClosed />;
-  return <SubmissionWizard trackOptions={trackOptions} />;
+  return <SubmissionForm trackOptions={trackOptions} />;
 }
 
 function SubmissionsClosed() {
