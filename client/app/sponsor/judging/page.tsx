@@ -1,8 +1,8 @@
 import { SponsorJudging } from "@/app/sponsor/components/sponsor-judging";
 import { PortalPage, PortalPageHeader } from "@/components/portal/portal-page-header";
+import { getCurrentSponsor } from "@/lib/sponsor/identity";
 
 import {
-  getDemoSponsor,
   getPickIds,
   getSponsorConfig,
   getTrackProjects,
@@ -28,7 +28,7 @@ export default async function SponsorJudgingPage() {
           role="alert"
           className="rounded-[1.25rem] border border-dashed border-[var(--bg-gray-dark)] bg-[var(--bg-white)] p-5 [font-family:var(--font-figtree)] text-sm text-[var(--text-secondary)]"
         >
-          {loadError ?? "Sponsor account not found."}
+          {loadError ?? "We don't know which sponsor you are yet. Open the sponsor link your organizer sent you."}
         </p>
       </PortalPage>
     );
@@ -38,7 +38,7 @@ export default async function SponsorJudgingPage() {
 }
 
 async function load() {
-  const sponsor = await getDemoSponsor();
+  const sponsor = await getCurrentSponsor();
   if (!sponsor) return null;
   const [config, pickIds, projects] = await Promise.all([
     getSponsorConfig(sponsor),

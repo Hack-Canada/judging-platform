@@ -3,23 +3,22 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  BarChart3,
   CalendarClock,
-  ClipboardList,
   FileText,
   Handshake,
   Home,
+  LayoutDashboard,
   Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+// Five tabs, named for what organizers are doing, not how it's built.
 const links = [
-  { href: "/admin/logistics", label: "Logistics", icon: ClipboardList },
-  { href: "/admin/stats", label: "Stats", icon: BarChart3 },
-  { href: "/admin/schedule", label: "Schedule", icon: CalendarClock },
-  { href: "/admin/submissions", label: "Submissions", icon: FileText },
-  { href: "/admin/sponsors", label: "Sponsors", icon: Handshake },
-  { href: "/admin/volunteers", label: "Volunteers", icon: Users },
+  { href: "/admin", label: "Overview", icon: LayoutDashboard, exact: true },
+  { href: "/admin/submissions", label: "Projects", icon: FileText, exact: false },
+  { href: "/admin/schedule", label: "Judging", icon: CalendarClock, exact: false },
+  { href: "/admin/sponsors", label: "Sponsors", icon: Handshake, exact: false },
+  { href: "/admin/volunteers", label: "Volunteers", icon: Users, exact: false },
 ] as const;
 
 export function AdminNav() {
@@ -27,8 +26,8 @@ export function AdminNav() {
   return (
     // Horizontal-scroll row so the nav never overflows on phones.
     <nav className="-mx-1 flex items-center gap-1 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      {links.map(({ href, label, icon: Icon }) => {
-        const active = pathname === href || pathname.startsWith(href + "/");
+      {links.map(({ href, label, icon: Icon, exact }) => {
+        const active = pathname === href || (!exact && pathname.startsWith(href + "/"));
         return (
           <Link
             key={href}

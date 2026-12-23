@@ -92,12 +92,11 @@ export function SponsorSelectionControl({
         <div>
           <h3 className="flex items-center gap-2 [font-family:var(--font-figtree)] text-base font-bold text-[var(--brand-secondary)]">
             <Timer className="size-4" aria-hidden="true" />
-            Sponsor project selection
+            Sponsor picking
           </h3>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            When you open it, every sponsor with a track gets {duration} minutes to pick up to{" "}
-            {maxPicks} projects. They can lock in early; when time runs out, picks lock
-            automatically.
+            Every sponsor with a track gets {duration} minutes to pick up to {maxPicks} projects.
+            Picks lock when time runs out or the sponsor locks in.
           </p>
           <p className="mt-1 text-sm font-medium text-foreground" aria-live="polite">
             {status}
@@ -106,7 +105,7 @@ export function SponsorSelectionControl({
         <div className="flex flex-wrap items-end gap-2">
           <div className="grid gap-1">
             <Label htmlFor="sponsor-max-picks" className="text-xs">
-              Max picks
+              Picks each
             </Label>
             <Input
               id="sponsor-max-picks"
@@ -148,20 +147,20 @@ export function SponsorSelectionControl({
             onClick={() =>
               patch(
                 { action: "open", maxPicks, durationMinutes: duration },
-                `Selection open for ${duration} min`
+                `Picking is open for ${duration} min`
               )
             }
           >
             {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Play className="size-3.5" />}
-            {selection.phase === "closed" ? "Reopen selection" : "Open selection"}
+            {selection.phase === "closed" ? "Reopen picking" : "Open picking"}
           </Button>
           <Button
             size="sm"
             variant="outline"
             className="h-8"
             disabled={busy || !config.opensAt}
-            onClick={() => patch({ action: "reset" }, "Selection reset. Sponsors' picks are kept.")}
-            title="Close selection and go back to not-open. Picks are kept."
+            onClick={() => patch({ action: "reset" }, "Picking reset. Sponsors' picks are kept.")}
+            title="Close picking and go back to not open. Picks are kept."
           >
             <RotateCcw className="size-3.5" />
             Reset

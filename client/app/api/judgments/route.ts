@@ -1,6 +1,11 @@
 import { ensureJudgingTables } from "@/lib/judging/db-setup";
 import { getSql } from "@/lib/db";
 
+/** Marks per request; a desk's offline backlog is far smaller. */
+const MAX_ITEMS = 1000;
+/** Marks per database transaction. */
+const CHUNK_ITEMS = 100;
+
 type SyncItem = {
   syncKey?: string;
   judgeId: string;
@@ -92,18 +97,39 @@ export async function POST(request: Request) {
       return Response.json({ ok: true, syncedKeys: [] });
     }
 
+    if (items.length > MAX_ITEMS) {
+      return Response.json(
+        { error: `Send at most ${MAX_ITEMS} marks at a time.` },
+        { status: 413 }
+      );
+    }
+
     await ensureJudgingTables();
     const sql = getSql();
     const syncedKeys: string[] = [];
+    // Every write for a chunk goes to the database in one transaction (one
+    // round trip) instead of two awaited queries per mark. Order within the
+    // transaction matches the old loop, so the timestamp rules are unchanged.
+    let queries: ReturnType<typeof sql>[] = [];
+    let pendingKeys: string[] = [];
+    const flush = async () => {
+      if (queries.length) await sql.transaction(queries);
+      syncedKeys.push(...pendingKeys);
+      queries = [];
+      pendingKeys = [];
+    };
 
     for (const item of items) {
       if (!item.judgeId || !item.streamId || !item.projectId || !item.action) continue;
+      // A bad timestamp would fail the whole transaction (and the desk would
+      // retry it forever); leave it out like any other malformed mark.
+      if (!Number.isFinite(Date.parse(item.clientTimestamp))) continue;
 
       const round = itemRound(item);
       const syncKey = itemSyncKey(item);
 
       if (item.action === "notes") {
-        await sql`
+        queries.push(sql`
           INSERT INTO judgments (
             judge_id, stream_id, project_id, round, action, skip_reason, notes, client_timestamp
           ) VALUES (
@@ -121,10 +147,10 @@ export async function POST(request: Request) {
             client_timestamp = EXCLUDED.client_timestamp,
             updated_at = now()
           WHERE judgments.client_timestamp <= EXCLUDED.client_timestamp
-        `;
+        `);
       } else if (item.action === "winner") {
         // Field-level update: never clobbers the review/skip action.
-        await sql`
+        queries.push(sql`
           INSERT INTO judgments (
             judge_id, stream_id, project_id, round, action, skip_reason, notes, winner_pick, client_timestamp
           ) VALUES (
@@ -143,9 +169,9 @@ export async function POST(request: Request) {
             client_timestamp = EXCLUDED.client_timestamp,
             updated_at = now()
           WHERE judgments.client_timestamp <= EXCLUDED.client_timestamp
-        `;
+        `);
       } else if (item.action === "rating") {
-        await sql`
+        queries.push(sql`
           INSERT INTO judgments (
             judge_id, stream_id, project_id, round, action, skip_reason, notes, rating, client_timestamp
           ) VALUES (
@@ -164,18 +190,18 @@ export async function POST(request: Request) {
             client_timestamp = EXCLUDED.client_timestamp,
             updated_at = now()
           WHERE judgments.client_timestamp <= EXCLUDED.client_timestamp
-        `;
+        `);
       } else if (item.action === "unmarked") {
-        await sql`
+        queries.push(sql`
           DELETE FROM judgments
           WHERE judge_id = ${item.judgeId}
             AND stream_id = ${item.streamId}
             AND project_id = ${item.projectId}
             AND round = ${round}
             AND client_timestamp <= ${item.clientTimestamp}
-        `;
+        `);
       } else {
-        await sql`
+        queries.push(sql`
           INSERT INTO judgments (
             judge_id, stream_id, project_id, round, action, skip_reason, notes, winner_pick, rating, client_timestamp
           ) VALUES (
@@ -199,10 +225,10 @@ export async function POST(request: Request) {
             client_timestamp = EXCLUDED.client_timestamp,
             updated_at = now()
           WHERE judgments.client_timestamp <= EXCLUDED.client_timestamp
-        `;
+        `);
       }
 
-      await sql`
+      queries.push(sql`
         INSERT INTO judging_sync_log (
           judge_id, stream_id, project_id, round, action, skip_reason, notes, winner_pick, rating, client_timestamp
         ) VALUES (
@@ -217,10 +243,12 @@ export async function POST(request: Request) {
           ${itemRating(item)},
           ${item.clientTimestamp}
         )
-      `;
+      `);
 
-      syncedKeys.push(syncKey);
+      pendingKeys.push(syncKey);
+      if (pendingKeys.length >= CHUNK_ITEMS) await flush();
     }
+    await flush();
 
     return Response.json({ ok: true, syncedKeys });
   } catch (error) {

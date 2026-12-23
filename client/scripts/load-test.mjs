@@ -99,6 +99,8 @@ function pickPersona(i) {
   return "sponsor";
 }
 
+let sponsorIds = [];
+
 async function runVu(i, base, until) {
   const persona = pickPersona(i);
   if (persona === "schedule") {
@@ -145,8 +147,12 @@ async function runVu(i, base, until) {
       await sleep(jitter(10_000));
     }
   } else {
+    // Act as a real sponsor: the portal knows who you are from the cookie
+    // their personal link sets (lib/sponsor/identity.ts).
+    const sponsorId = sponsorIds.length ? sponsorIds[i % sponsorIds.length] : null;
+    const asSponsor = sponsorId ? { headers: { cookie: `hc_sponsor=${sponsorId}` } } : undefined;
     while (Date.now() < until) {
-      await hit("GET /api/sponsor/picks", `${base}/api/sponsor/picks`);
+      await hit("GET /api/sponsor/picks", `${base}/api/sponsor/picks`, asSponsor);
       await hit("GET /api/admin/sponsors", `${base}/api/admin/sponsors`);
       await sleep(jitter(15_000));
     }
@@ -203,6 +209,16 @@ async function main() {
     console.log("Add --yes to run. This sends real traffic (and loadtest judgments) to that server's database.");
     return;
   }
+
+  // Sponsor personas sign in as real sponsors (see runVu).
+  try {
+    const res = await fetch(`${opts.base}/api/admin/sponsors`);
+    const data = await res.json();
+    sponsorIds = (data.sponsors ?? []).map((s) => s.id).filter(Boolean);
+  } catch {
+    sponsorIds = [];
+  }
+  console.log(`Sponsor personas: ${sponsorIds.length ? `${sponsorIds.length} sponsors` : "none found (expect 404s)"}`);
 
   const started = Date.now();
   const until = started + (opts.ramp + opts.hold) * 1000;

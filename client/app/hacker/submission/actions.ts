@@ -1,9 +1,12 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 
 import { getSql } from "@/lib/db";
 import { withGeneralTrack } from "@/lib/general-track";
+import { getGeneralPassesSafe } from "@/lib/judging/general-config";
+import { DEFAULT_ROOMS, scheduleTeams } from "@/lib/schedule";
 import { getHackerPortalSettingsSafe } from "@/lib/portal-settings";
 import { CACHE_KEYS, invalidate } from "@/lib/server-cache";
 import { normalizeUrl } from "@/lib/submission/urls";
@@ -127,7 +130,7 @@ export async function submitProject(formData: FormData) {
 
   await ensureSubmissionSchema();
 
-  await sql`
+  const rows = await sql`
     WITH inserted_project AS (
       INSERT INTO projects (
         project_name,
@@ -177,7 +180,21 @@ export async function submitProject(formData: FormData) {
       ${emergencyContactPhone},
       ${emergencyContactRelationship}
     FROM inserted_project
+    RETURNING project_id
   `;
+  const projectId = rows[0]?.project_id ? String(rows[0].project_id) : null;
+
+  // If judging is already scheduled, give this team its General pitch slot(s)
+  // right after the response is sent, so a submission rush isn't slowed down.
+  if (projectId) {
+    after(async () => {
+      try {
+        await scheduleTeams([projectId], await getGeneralPassesSafe(DEFAULT_ROOMS.length));
+      } catch (error) {
+        console.error("Couldn't schedule a late submission", projectId, error);
+      }
+    });
+  }
 
   // Show the new project right away on this instance's cached project list.
   invalidate(CACHE_KEYS.hackerProjects, CACHE_KEYS.projectRows);

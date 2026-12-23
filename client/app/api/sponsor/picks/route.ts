@@ -1,7 +1,7 @@
+import { getCurrentSponsor } from "@/lib/sponsor/identity";
 import { checkPick, getSelectionWindow } from "@/lib/sponsor/selection";
 import {
   addPick,
-  getDemoSponsor,
   getPickIds,
   getProjectTracks,
   getSponsorConfig,
@@ -20,8 +20,8 @@ function errorResponse(error: unknown, status = 500) {
 /** Selection window state + the demo sponsor's current picks. */
 export async function GET() {
   try {
-    const sponsor = await getDemoSponsor();
-    if (!sponsor) return errorResponse("Sponsor account not found.", 404);
+    const sponsor = await getCurrentSponsor();
+    if (!sponsor) return errorResponse("We don't know which sponsor you are yet. Open the sponsor link your organizer sent you.", 404);
     // The sponsor's own limit and deadline (organizer overrides applied).
     const [config, pickIds] = await Promise.all([getSponsorConfig(sponsor), getPickIds(sponsor.id)]);
     return Response.json({
@@ -50,8 +50,8 @@ export async function POST(request: Request) {
     }
     const picked = body.picked;
 
-    const sponsor = await getDemoSponsor();
-    if (!sponsor) return errorResponse("Sponsor account not found.", 404);
+    const sponsor = await getCurrentSponsor();
+    if (!sponsor) return errorResponse("We don't know which sponsor you are yet. Open the sponsor link your organizer sent you.", 404);
 
     const [config, currentPickIds, projectTracks] = await Promise.all([
       getSponsorConfig(sponsor),
