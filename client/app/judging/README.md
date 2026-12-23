@@ -27,6 +27,7 @@ Example: `/judging?code=J42&stream=google-build-with-ai-track&projects=abc,def`
 
 Sponsors don't judge every project in their track. Instead:
 
+0. Each sponsor gets a personal link from **Admin → Sponsors** (copy icon on their row): `/sponsor/start?s=<sponsor id>`. It stores the sponsor in an httpOnly cookie (`lib/sponsor/identity.ts`), and every sponsor page and `/api/sponsor/*` call uses it. Without it the portal asks for their link. The seeded demo sponsor is only a local-dev fallback.
 1. An organizer assigns each sponsor a track and opens the selection window from **Admin → Sponsors** (default 60 min, 10 picks).
 2. Each sponsor sees the projects in their track and picks up to N. The window, track, limit and lock are enforced by `POST /api/sponsor/picks`.
 3. The sponsor can **lock in** early (`POST /api/sponsor/picks/lock`); otherwise picks lock when the window closes. Organizers can **Unlock** a sponsor from Admin → Sponsors. Changing a sponsor's track clears their picks.
